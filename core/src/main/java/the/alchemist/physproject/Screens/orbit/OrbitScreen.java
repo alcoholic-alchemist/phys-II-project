@@ -8,19 +8,13 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.Skin;
-import com.badlogic.gdx.scenes.scene2d.ui.Slider;
-import com.badlogic.gdx.scenes.scene2d.ui.Table;
-import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import the.alchemist.physproject.Core;
 
 public class OrbitScreen implements Screen {
@@ -30,8 +24,8 @@ public class OrbitScreen implements Screen {
 
     // Simulation parameter related stuff...
     private float timeSeconds = 0f;
-    private static final float tick = (float)1/500;
-    private double simSpeed = (double)86400/24;
+    private static final float tick = (float)1/1000;
+    private double simSpeed = (double)3600*24;
 
     private enum OrbitScenario {
         sunEarth,
@@ -71,12 +65,27 @@ public class OrbitScreen implements Screen {
     private Stage stage;
     private TextureAtlas atlas;
     private Skin skin;
+    private TextureAtlas defaultAtlas;
+    private Skin defaultSkin;
     private Table table;
     private BitmapFont white, black;
     private FitViewport stageViewport;
 
+    private Table[] rows;
+
     private TextButton scenarioButton;
-    //private Slider zoomSlider;
+
+    private TextButton cameraCenterButton;
+    private enum CenterObject {
+        OBJECT_A,
+        OBJECT_B,
+        BARYCENTER
+    }
+    private CenterObject cameraCenterObject = CenterObject.BARYCENTER;
+
+    private Label zoomLabel, massLabelA, massLabelB;
+    private Slider zoomSlider, massSliderA, massSliderB;
+    private float zoomSliderMult = 1f;
 
     public OrbitScreen(Core core) {
         this.core = core;
@@ -99,19 +108,53 @@ public class OrbitScreen implements Screen {
         atlas = new TextureAtlas(Gdx.files.internal("orbit/atlas/button.atlas"));
         skin = new Skin(atlas);
 
+        defaultAtlas = new TextureAtlas(Gdx.files.internal("orbit/atlas/uiskin.atlas"));
+        defaultSkin = new Skin(defaultAtlas);
+
         white = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
         black = new BitmapFont(Gdx.files.internal("fonts/black.fnt"), false);
 
-        stageViewport = new FitViewport(16, 9);
-        stage = new Stage();
+        stageViewport = new FitViewport(core.viewport.getWorldWidth(), core.viewport.getWorldHeight());
+        stage = new Stage(stageViewport);
 
         Gdx.input.setInputProcessor(stage);
 
         table = new Table(skin);
-
         table.setFillParent(true);
+        table.top().left();
 
-        //zoomSlider = new Slider(0f, 100f, 1f, false, skin);
+        Label.LabelStyle zoomLabelStyle = new Label.LabelStyle();
+        zoomLabelStyle.font = white;
+        zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", zoomLabelStyle);
+
+        Slider.SliderStyle zoomSliderStyle = new Slider.SliderStyle();
+        zoomSliderStyle.background = defaultSkin.getDrawable("default-slider");
+        zoomSliderStyle.knob = defaultSkin.getDrawable("default-slider-knob");
+        zoomSlider = new Slider(0.05f, 2f, 0.05f, false, zoomSliderStyle);
+        zoomSlider.setValue(1f);
+
+
+        massLabelA = new Label("Object A Mass = " + String.format("%.2f", customizableObjectA.getMassKilograms()), zoomLabelStyle);
+
+        massSliderA = new Slider(5f, 100000f, 5f, false, zoomSliderStyle);
+
+        massSliderA.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+            float value = massSliderA.getVisualValue() * 5E10f;
+
+            customizableObjectA.updateMassKilograms(value);
+            massLabelA.setText("Object A Mass = " + String.format("%.3E", value));
+            }});
+
+        zoomSlider.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                zoomSliderMult = zoomSlider.getVisualValue();
+
+                zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
+        }});
+
 
         TextButton.TextButtonStyle scenarioButtonStyle = new TextButton.TextButtonStyle();
         scenarioButtonStyle.up = skin.getDrawable("button");
@@ -119,9 +162,20 @@ public class OrbitScreen implements Screen {
         scenarioButtonStyle.pressedOffsetX = 1f;
         scenarioButtonStyle.pressedOffsetY = -1f;
         scenarioButtonStyle.font = black;
-        scenarioButton = new TextButton("Change Scenario", scenarioButtonStyle);
+
+        scenarioButton = new TextButton("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()), scenarioButtonStyle);
         scenarioButton.pad(20f);
         scenarioButton.getLabel().setFontScale(1f);
+
+        cameraCenterButton = new TextButton("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario), scenarioButtonStyle);
+        cameraCenterButton.pad(20f);
+        cameraCenterButton.getLabel().setFontScale(1f);
+
+        cameraCenterButton.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+            cameraCenterObject = getNextCenterObject();
+            }});
 
         scenarioButton.addListener(new ChangeListener() {
             @Override
@@ -130,8 +184,46 @@ public class OrbitScreen implements Screen {
             }
         });
 
-        table.add(scenarioButton).pad(20);
-        // table.debug();
+
+
+
+
+        // Table adding
+
+
+        rows = new Table[]{new Table(), new Table(), new Table()};
+
+        rows[0].left();
+        rows[0].add(scenarioButton).pad(20);
+        rows[0].add(cameraCenterButton).pad(20).left().expandX();
+        table.add(rows[0]).growX();
+
+        table.row();
+
+        //table.add(zoomLabel).padTop(20).padLeft(20).padRight(20);
+        rows[1].center().left();
+        rows[1].add(zoomLabel).padTop(20).padLeft(20).padRight(20);
+        rows[1].add(massLabelA).padTop(20).padLeft(20).padRight(20);
+        rows[1].row();
+        rows[1].add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
+        rows[1].add(massSliderA).padBottom(20).padLeft(20).padRight(20);
+
+        table.add(rows[1]).growX();
+
+        table.row();
+
+       // table.add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
+
+       /* rows[2].left();
+        rows[2].add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
+        table.add(rows[2]).growX();*/
+
+        table.debug();
+
+        for (Table row : rows) {
+            row.debug();
+        }
+
         stage.addActor(table);
     }
 
@@ -149,12 +241,9 @@ public class OrbitScreen implements Screen {
 
     private void inputs(float delta) {
 
+        scenarioButton.setText("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()));
+
         stage.act();
-
-
-
-
-
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.I)) {
             scenario = OrbitScenario.sunEarth;
@@ -165,34 +254,36 @@ public class OrbitScreen implements Screen {
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
             scenario = OrbitScenario.manualAB;
         }
-        if(Gdx.input.isTouched()) {
+        /*if(Gdx.input.isTouched()) {
             Vector3 touch = new Vector3(Gdx.input.getX(), Gdx.input.getY(), 0f);
             touch = core.viewport.getCamera().unproject(touch);
             System.out.println(touch.x + " " + touch.y);
-        }
+        }*/
 
         if(Gdx.input.isKeyPressed(Input.Keys.EQUALS)) {
             core.camera.zoom += (float)(100000 * delta);
         } else if (Gdx.input.isKeyPressed(Input.Keys.MINUS)) {
             core.camera.zoom = Math.max(core.camera.zoom - (100000 * delta), 1);
         }
-
-        //TODO CONDITION TO MAKE SURE THAT ONLY WHEN PRESSED
-        if (false && scenario == OrbitScenario.manualAB && previousCycleScenario == OrbitScenario.manualAB) {
-
-            manual_semiMajorAxisMeters = 500;
-        }
     }
 
     private void logic(float delta) {
+
         //Pre-logic resets
         if (scenario != previousCycleScenario) {
+            zoomSliderMult = 1.0f;
+            zoomSlider.setValue(1.0f);
+            zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", 1.0f) + "x");
+
             manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
             customizableObjectA.updateMassKilograms(manualConstant_defaultMassKilograms);
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
             aRadians = Math.PI;
             bRadians = 0d;
+
+            cameraCenterObject = CenterObject.BARYCENTER;
         }
+
 
         timeSeconds += delta;
 
@@ -221,6 +312,7 @@ public class OrbitScreen implements Screen {
         barycenterX = core.viewport.getWorldWidth() / 2;
         barycenterY = core.viewport.getWorldHeight() / 2;
 
+
         backgroundX = core.viewport.getWorldWidth() / 2;
         backgroundY = core.viewport.getWorldHeight() / 2;
 
@@ -233,13 +325,14 @@ public class OrbitScreen implements Screen {
             timeSeconds -= tick;
 
             //both orbit clockwise around it at same period, just different radius, therefore only one periodSeconds value is needed.
-            double periodSeconds = Math.sqrt(4 * Math.pow(Math.PI, 2) * Math.pow(aToBarycenter, 3) / (gravitationalConstant * objectB.getMassKilograms()));
-            double periodTick = periodSeconds / tick;
+            double periodSeconds = Math.sqrt(((4 * Math.pow(Math.PI, 2) * Math.pow(semiMajorAxisMeters, 3)) / (gravitationalConstant * (objectB.getMassKilograms() + objectA.getMassKilograms()))));
+            double angularVelocity = (2 * Math.PI) / periodSeconds;
 
-            aRadians -= (((2*Math.PI) / periodTick) * simSpeed);
-            bRadians -= (((2*Math.PI) / periodTick) * simSpeed);
+            aRadians -= angularVelocity * tick * simSpeed;
+            bRadians -= angularVelocity * tick * simSpeed;
+
+
         }
-
 
         aX = (float)(barycenterX + (Math.cos(aRadians) * aToBarycenter));
         aY = (float)(barycenterY + (Math.sin(aRadians) * aToBarycenter));
@@ -250,10 +343,24 @@ public class OrbitScreen implements Screen {
         aRadiusMeters = objectA.getRadiusMeters();
         bRadiusMeters = objectB.getRadiusMeters();
 
-        //Post-logic resets
-        if (scenario != previousCycleScenario) {
-            core.camera.zoom = (float)((2f * Math.max(aToBarycenter + aRadiusMeters, bToBaryCenter + bRadiusMeters))/core.viewport.getWorldHeight());
+        core.camera.zoom = (float)(zoomSliderMult * ((2f * Math.max(aToBarycenter + aRadiusMeters, bToBaryCenter + bRadiusMeters))/core.viewport.getWorldHeight()));
+
+        switch(cameraCenterObject) {
+            case OBJECT_A:
+                core.camera.position.set(aX, aY, 0);
+                break;
+            case OBJECT_B:
+                core.camera.position.set(bX, bY, 0);
+                break;
+            default:
+                core.camera.position.set(barycenterX, barycenterY, 0);
         }
+
+
+
+        cameraCenterButton.setText("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario));
+
+
 
         previousCycleScenario = scenario;
     }
@@ -266,7 +373,6 @@ public class OrbitScreen implements Screen {
 
         core.camera.position.set(barycenterX, barycenterY, 0f);
         core.camera.update();
-
         Sprite aSprite = new Sprite(aTexture);
         aSprite.setOriginCenter();
         aSprite.setCenter(aX, aY);
@@ -292,7 +398,7 @@ public class OrbitScreen implements Screen {
 
         core.batch.begin();
 
-        backgroundSprite.draw(core.batch);
+        //backgroundSprite.draw(core.batch);
         aSprite.draw(core.batch);
         bSprite.draw(core.batch);
         barycenterSprite.draw(core.batch);
@@ -302,6 +408,17 @@ public class OrbitScreen implements Screen {
         core.batch.end();
 
         stage.draw();
+    }
+
+    private String getOrbitScenarioGoodName(OrbitScenario orbitScenario) {
+        switch (orbitScenario) {
+            case sunEarth:
+                return "\"" + "Sun and Earth" + "\"";
+            case earthMoon:
+                return "\"" + "Earth and Moon" + "\"";
+            default:
+                return "Manual Mode";
+        }
     }
 
     private OrbitScenario getNextOrbitScenario() {
@@ -315,9 +432,46 @@ public class OrbitScreen implements Screen {
         }
     }
 
+    private String getCenterObjectGoodName(CenterObject centerObject, OrbitScenario currentScenario) {
+        switch(centerObject) {
+            case OBJECT_A:
+                switch(currentScenario) {
+                    case sunEarth:
+                        return "the Sun";
+                    case earthMoon:
+                        return "the Earth";
+                    default:
+                        return "Object A";
+                }
+            case OBJECT_B:
+                switch(currentScenario) {
+                    case sunEarth:
+                        return "the Earth";
+                    case earthMoon:
+                        return "the Moon";
+                    default:
+                        return "Object B";
+                }
+            default:
+                return "the Barycenter";
+        }
+    }
+
+    private CenterObject getNextCenterObject() {
+        switch (cameraCenterObject) {
+            case BARYCENTER:
+                return CenterObject.OBJECT_A;
+            case OBJECT_A:
+                return CenterObject.OBJECT_B;
+            default:
+                return CenterObject.BARYCENTER;
+        }
+    }
+
     @Override
     public void resize(int width, int height) {
         core.viewport.update(width, height);
+        stageViewport.update(width, height, true);
     }
 
     @Override
@@ -334,12 +488,11 @@ public class OrbitScreen implements Screen {
 
     @Override
     public void dispose() {
-        earth.getTexture().dispose();
-        sun.getTexture().dispose();
-        moon.getTexture().dispose();
-
-        objectA.getTexture().dispose();
-        objectB.getTexture().dispose();
+        earth.dispose();
+        sun.dispose();
+        moon.dispose();
+        objectA.dispose();
+        objectB.dispose();
 
         aTexture.dispose();
         bTexture.dispose();
@@ -349,7 +502,7 @@ public class OrbitScreen implements Screen {
     }
 
     private class OrbitObject {
-        private Texture texture;
+        private final Texture texture;
         private double radius;
         private double mass;
 
@@ -367,12 +520,20 @@ public class OrbitScreen implements Screen {
             return radius;
         }
 
+        private void setRadiusMeters(double radiusMeters) {
+            this.radius = radiusMeters;
+        }
+
         private double getMassKilograms() {
             return mass;
         }
 
         private void updateMassKilograms(double mass) {
             this.mass = mass;
+        }
+
+        private void dispose() {
+            texture.dispose();
         }
     }
 }
