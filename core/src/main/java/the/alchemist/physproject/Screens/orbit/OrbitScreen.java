@@ -5,7 +5,10 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.Sprite;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -16,55 +19,44 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.ScreenUtils;
 
+import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import the.alchemist.physproject.Core;
 
 public class OrbitScreen implements Screen {
-    private final double gravitationalConstant = 6.67E-11;
+    private final Core core;
 
-    private double simSpeed = 86400/24;
+    private static final double gravitationalConstant = 6.67E-11;
+
+    // Simulation parameter related stuff...
+    private float timeSeconds = 0f;
+    private static final float tick = (float)1/500;
+    private double simSpeed = (double)86400/24;
 
     private enum OrbitScenario {
         sunEarth,
         earthMoon,
         manualAB
     }
-
-    private final Core core;
-    private Stage stage;
-
-    private final OrbitObject earth;
-    private final OrbitObject sun;
-    private final OrbitObject moon;
-    private final OrbitObject customizableObjectA;
-    private final OrbitObject customizableObjectB;
-
     private OrbitScenario scenario = OrbitScenario.manualAB;
     private OrbitScenario previousCycleScenario;
 
-    private OrbitObject objectA;
-    private float aX;
-    private float aY;
-    private double aRadians = Math.PI; //basically amount of the circle it has traveled, allows for logic without having the previous logical XY
-    private Texture aTexture;
-    private double aRadiusMeters;
+    private final OrbitObject earth, sun, moon, customizableObjectA, customizableObjectB;
 
-    private OrbitObject objectB;
-    private float bX;
-    private float bY;
-    private double bRadians = 0d;
-    private Texture bTexture;
-    private double bRadiusMeters;
+    private OrbitObject objectA, objectB;
+    private float aX, bX;
+    private float aY, bY;
+    private double aRadians = Math.PI, bRadians = 0d; //basically amount of the circle it has traveled, allows for logic without having the previous logical XY
+    private Texture aTexture, bTexture;
+    private double aRadiusMeters, bRadiusMeters;
 
     private float barycenterX;
     private float barycenterY;
     private final Texture barycenterTexture;
 
-    private final Texture backgroundTexture;
     private float backgroundX;
     private float backgroundY;
-
-    private float timeSeconds = 0f;
-    private float tick = (float)1/500;
+    private final Texture backgroundTexture;
 
     /**
      * Purely ManualAB stuff
@@ -73,7 +65,18 @@ public class OrbitScreen implements Screen {
     private final double manualConstant_defaultSemiMajorAxisMeters = (50000 * 1000);
     private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 
-    private boolean valuesSet = false;
+    /**
+     * Scene-2d Stuff
+     */
+    private Stage stage;
+    private TextureAtlas atlas;
+    private Skin skin;
+    private Table table;
+    private BitmapFont white, black;
+    private FitViewport stageViewport;
+
+    private TextButton scenarioButton;
+    //private Slider zoomSlider;
 
     public OrbitScreen(Core core) {
         this.core = core;
@@ -86,59 +89,71 @@ public class OrbitScreen implements Screen {
 
         barycenterTexture = new Texture(Gdx.files.internal("orbit/barycenter.png"));
         backgroundTexture = new Texture(Gdx.files.internal("orbit/background.jpg"));
+
+
     }
 
     @Override
     public void show() {
 
+        atlas = new TextureAtlas(Gdx.files.internal("orbit/atlas/button.atlas"));
+        skin = new Skin(atlas);
+
+        white = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
+        black = new BitmapFont(Gdx.files.internal("fonts/black.fnt"), false);
+
+        stageViewport = new FitViewport(16, 9);
+        stage = new Stage();
+
+        Gdx.input.setInputProcessor(stage);
+
+        table = new Table(skin);
+
+        table.setFillParent(true);
+
+        //zoomSlider = new Slider(0f, 100f, 1f, false, skin);
+
+        TextButton.TextButtonStyle scenarioButtonStyle = new TextButton.TextButtonStyle();
+        scenarioButtonStyle.up = skin.getDrawable("button");
+        scenarioButtonStyle.down = skin.getDrawable("buttonDown");
+        scenarioButtonStyle.pressedOffsetX = 1f;
+        scenarioButtonStyle.pressedOffsetY = -1f;
+        scenarioButtonStyle.font = black;
+        scenarioButton = new TextButton("Change Scenario", scenarioButtonStyle);
+        scenarioButton.pad(20f);
+        scenarioButton.getLabel().setFontScale(1f);
+
+        scenarioButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                scenario = getNextOrbitScenario();
+            }
+        });
+
+        table.add(scenarioButton).pad(20);
+        // table.debug();
+        stage.addActor(table);
     }
 
     @Override
     public void render(float delta) {
+
         inputs(delta);
         logic(delta);
         draw(delta);
 
 
+
+
     }
 
     private void inputs(float delta) {
-        stage = new Stage(core.viewport);
-        Gdx.input.setInputProcessor(stage);
-        Skin skin = new Skin(Gdx.files.internal("uiskin.json"));
 
-        Slider zoomSlider = new Slider(0f, 100f, 1f, false, skin);
-
-        OrbitScenario nextOrbitScenario;
-
-        switch(scenario) {
-            case manualAB:
-                nextOrbitScenario = OrbitScenario.sunEarth;
-                break;
-            case sunEarth:
-                nextOrbitScenario = OrbitScenario.earthMoon;
-                break;
-            default:
-                nextOrbitScenario = OrbitScenario.manualAB;
-        }
-
-        TextButton scenarioButton = new TextButton("Change Orbit Scenario to " + nextOrbitScenario, skin);
-
-        scenarioButton.addListener(new ChangeListener() {
-            @Override
-            public void changed(ChangeEvent event, Actor actor) {
-                scenario = nextOrbitScenario;
-            }
-        });
-
-        Table table = new Table();
-        table.setFillParent(true);
-        stage.addActor(table);
+        stage.act();
 
 
 
 
-        table.add(scenarioButton).expand().center().grow();
 
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.I)) {
@@ -170,16 +185,16 @@ public class OrbitScreen implements Screen {
     }
 
     private void logic(float delta) {
-        timeSeconds += delta;
-
+        //Pre-logic resets
         if (scenario != previousCycleScenario) {
-            //reset everything
             manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
             customizableObjectA.updateMassKilograms(manualConstant_defaultMassKilograms);
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
             aRadians = Math.PI;
             bRadians = 0d;
         }
+
+        timeSeconds += delta;
 
         double semiMajorAxisMeters;
 
@@ -235,7 +250,7 @@ public class OrbitScreen implements Screen {
         aRadiusMeters = objectA.getRadiusMeters();
         bRadiusMeters = objectB.getRadiusMeters();
 
-        //Sets the correct camera zoom
+        //Post-logic resets
         if (scenario != previousCycleScenario) {
             core.camera.zoom = (float)((2f * Math.max(aToBarycenter + aRadiusMeters, bToBaryCenter + bRadiusMeters))/core.viewport.getWorldHeight());
         }
@@ -282,11 +297,22 @@ public class OrbitScreen implements Screen {
         bSprite.draw(core.batch);
         barycenterSprite.draw(core.batch);
 
+
+
         core.batch.end();
 
-        stage.act();
         stage.draw();
+    }
 
+    private OrbitScenario getNextOrbitScenario() {
+        switch(scenario) {
+            case manualAB:
+                return OrbitScenario.sunEarth;
+            case sunEarth:
+                return OrbitScenario.earthMoon;
+            default:
+                return OrbitScenario.manualAB;
+        }
     }
 
     @Override
@@ -308,6 +334,18 @@ public class OrbitScreen implements Screen {
 
     @Override
     public void dispose() {
+        earth.getTexture().dispose();
+        sun.getTexture().dispose();
+        moon.getTexture().dispose();
+
+        objectA.getTexture().dispose();
+        objectB.getTexture().dispose();
+
+        aTexture.dispose();
+        bTexture.dispose();
+
+        backgroundTexture.dispose();
+        barycenterTexture.dispose();
     }
 
     private class OrbitObject {
