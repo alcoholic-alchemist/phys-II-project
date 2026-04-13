@@ -15,18 +15,22 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import the.alchemist.physproject.Core;
+import the.alchemist.physproject.Core;import java.lang.instrument.Instrumentation;import java.util.ArrayList;
 
 public class OrbitScreen implements Screen {
     private final Core core;
-
     private static final double gravitationalConstant = 6.67E-11;
 
-    // Simulation parameter related stuff...
+    /**
+     * Simulation Time Parameters
+     */
     private float timeSeconds = 0f;
     private static final float tick = (float)1/1000;
     private double simSpeed = (double)3600*24;
 
+    /**
+     * Declares the Three Types of Scenarios that {@link OrbitScreen} can show
+     */
     private enum OrbitScenario {
         sunEarth,
         earthMoon,
@@ -35,8 +39,17 @@ public class OrbitScreen implements Screen {
     private OrbitScenario scenario = OrbitScenario.manualAB;
     private OrbitScenario previousCycleScenario;
 
-    private final OrbitObject earth, sun, moon, customizableObjectA, customizableObjectB;
+    /**
+     * Objects that {@link Core#camera} can focus on
+     */
+    private enum CenterObject {
+        OBJECT_A,
+        OBJECT_B,
+        BARYCENTER
+    }
+    private CenterObject cameraCenterObject = CenterObject.BARYCENTER;
 
+    private final OrbitObject earth, sun, moon, customizableObjectA, customizableObjectB;
     private OrbitObject objectA, objectB;
     private float aX, bX;
     private float aY, bY;
@@ -44,24 +57,27 @@ public class OrbitScreen implements Screen {
     private Texture aTexture, bTexture;
     private double aRadiusMeters, bRadiusMeters;
 
-    private float barycenterX;
-    private float barycenterY;
+    private float barycenterX, barycenterY;
     private final Texture barycenterTexture;
 
-    private float backgroundX;
-    private float backgroundY;
+    private float backgroundX, backgroundY;
     private final Texture backgroundTexture;
 
-    /**
+    private final Texture orbitRingTexture;
+    private float orbitRingScaleA, orbitRingScaleB;
+
+    /*
      * Purely ManualAB stuff
      */
     private final double manualConstant_defaultMassKilograms = 10E24;
     private final double manualConstant_defaultSemiMajorAxisMeters = (50000 * 1000);
+    private final float manualConstant_defaultSliderMultiplier = 5E10f;
     private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 
-    /**
+    /*
      * Scene-2d Stuff
      */
+    private static final boolean uiDebugMode = false;
     private Stage stage;
     private TextureAtlas atlas;
     private Skin skin;
@@ -70,22 +86,37 @@ public class OrbitScreen implements Screen {
     private Table table;
     private BitmapFont white, black;
     private FitViewport stageViewport;
-
     private Table[] rows;
 
+    /*
+     * Scene-2d Actors
+     */
     private TextButton scenarioButton;
-
     private TextButton cameraCenterButton;
-    private enum CenterObject {
-        OBJECT_A,
-        OBJECT_B,
-        BARYCENTER
-    }
-    private CenterObject cameraCenterObject = CenterObject.BARYCENTER;
-
-    private Label zoomLabel, massLabelA, massLabelB;
-    private Slider zoomSlider, massSliderA, massSliderB;
     private float zoomSliderMult = 1f;
+    private Label zoomLabel, simSpeedLabel;
+    private Slider zoomSlider;
+    private TextField simSpeedField;
+
+    /*
+     * Scene-2d Actors for OrbitScenario.ManualAB
+     */
+    private Label massLabelA, massLabelB, distanceLabel;
+    private Slider massSliderA, massSliderB, distanceSlider;
+    private Table manualTable, massTableA, massTableB, distanceTable;
+    private boolean manualActorsRemoved = false;
+
+    /*
+     * Finally, some statistics related stuff
+     */
+    private Table statisticsTable;
+    private Label objectAStatsLabel;
+    private Label objectBStatsLabel;
+    private Label semiMajorAxisStatsLabel;
+    private Label orbitPeriodStatsLabel;
+    private Label orbitZoomStatsLabel;
+    //TODO, MAKE MORE LABEL STATS IG IDK WHAT ELSE WE NEED!
+
 
     public OrbitScreen(Core core) {
         this.core = core;
@@ -99,83 +130,108 @@ public class OrbitScreen implements Screen {
         barycenterTexture = new Texture(Gdx.files.internal("orbit/barycenter.png"));
         backgroundTexture = new Texture(Gdx.files.internal("orbit/background.jpg"));
 
-
+        orbitRingTexture = new Texture(Gdx.files.internal("orbit/orangeThing.png"));
     }
 
     @Override
     public void show() {
 
-        atlas = new TextureAtlas(Gdx.files.internal("orbit/atlas/button.atlas"));
+        //Base ui features register
+        atlas = new TextureAtlas(Gdx.files.internal("atlas/customAtlas.atlas"));
         skin = new Skin(atlas);
-
-        defaultAtlas = new TextureAtlas(Gdx.files.internal("orbit/atlas/uiskin.atlas"));
+        defaultAtlas = new TextureAtlas(Gdx.files.internal("atlas/uiskin.atlas"));
         defaultSkin = new Skin(defaultAtlas);
-
         white = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
         black = new BitmapFont(Gdx.files.internal("fonts/black.fnt"), false);
 
+        //Stage and Table register
         stageViewport = new FitViewport(core.viewport.getWorldWidth(), core.viewport.getWorldHeight());
         stage = new Stage(stageViewport);
-
         Gdx.input.setInputProcessor(stage);
 
         table = new Table(skin);
         table.setFillParent(true);
         table.top().left();
 
-        Label.LabelStyle zoomLabelStyle = new Label.LabelStyle();
-        zoomLabelStyle.font = white;
-        zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", zoomLabelStyle);
+        Label.LabelStyle labelStyle = new Label.LabelStyle();
+        labelStyle.font = white;
+        zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", labelStyle);
+        massLabelA = new Label("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg", labelStyle);
+        massLabelB = new Label("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg", labelStyle);
+        distanceLabel = new Label("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m", labelStyle);
 
-        Slider.SliderStyle zoomSliderStyle = new Slider.SliderStyle();
-        zoomSliderStyle.background = defaultSkin.getDrawable("default-slider");
-        zoomSliderStyle.knob = defaultSkin.getDrawable("default-slider-knob");
-        zoomSlider = new Slider(0.05f, 2f, 0.05f, false, zoomSliderStyle);
+        Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
+        sliderStyle.background = defaultSkin.getDrawable("default-slider");
+        sliderStyle.knob = defaultSkin.getDrawable("default-slider-knob");
+        zoomSlider = new Slider(0.05f, 2f, 0.05f, false, sliderStyle);
         zoomSlider.setValue(1f);
-
-
-        massLabelA = new Label("Object A Mass = " + String.format("%.2f", customizableObjectA.getMassKilograms()), zoomLabelStyle);
-
-        massSliderA = new Slider(5f, 100000f, 5f, false, zoomSliderStyle);
+        massSliderA = new Slider(5f, 100000f, 5f, false, sliderStyle);
+        massSliderB = new Slider(5f, 100000f, 5f, false, sliderStyle);
+        distanceSlider = new Slider(1f, 2000f, 1f, false, sliderStyle);
+        distanceSlider.setValue(1000f);
 
         massSliderA.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
-            float value = massSliderA.getVisualValue() * 5E10f;
+                float value = massSliderA.getVisualValue() * manualConstant_defaultSliderMultiplier;
+                customizableObjectA.updateMassKilograms(value);
+                massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+        }});
 
-            customizableObjectA.updateMassKilograms(value);
-            massLabelA.setText("Object A Mass = " + String.format("%.3E", value));
-            }});
+        massSliderB.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                float value = massSliderB.getVisualValue() * manualConstant_defaultSliderMultiplier;
+                customizableObjectB.updateMassKilograms(value);
+                massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+        }});
+
+        distanceSlider.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters * (distanceSlider.getVisualValue() / (distanceSlider.getMaxValue() / 2));
+
+
+                distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
+        }});
+
+        massTableA = new Table(); massTableA.center(); massTableA.add(massLabelA); massTableA.row(); massTableA.add(massSliderA);
+        massTableB = new Table(); massTableB.center(); massTableB.add(massLabelB); massTableB.row(); massTableB.add(massSliderB);
+        distanceTable = new Table(); distanceTable.center(); distanceTable.add(distanceLabel); distanceTable.row(); distanceTable.add(distanceSlider);
+
+        manualTable = new Table(); manualTable.center(); manualTable.add(massTableA).growX(); manualTable.add(massTableB).growX(); manualTable.add(distanceTable).growX();
+
+        /*manualTable.center(); manualTable.add(massLabelA).padRight(10); manualTable.add(massLabelB).padLeft(10).padRight(10); manualTable.add(distanceLabel).padLeft(10);
+        manualTable.row(); manualTable.add(massSliderA, massSliderB, distanceSlider);*/
 
         zoomSlider.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
                 zoomSliderMult = zoomSlider.getVisualValue();
-
                 zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
         }});
 
+        TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle();
+        textButtonStyle.up = skin.getDrawable("buttonUp");
+        textButtonStyle.down = skin.getDrawable("buttonDown");
+        textButtonStyle.pressedOffsetX = 1f;
+        textButtonStyle.pressedOffsetY = -1f;
+        textButtonStyle.font = black;
 
-        TextButton.TextButtonStyle scenarioButtonStyle = new TextButton.TextButtonStyle();
-        scenarioButtonStyle.up = skin.getDrawable("button");
-        scenarioButtonStyle.down = skin.getDrawable("buttonDown");
-        scenarioButtonStyle.pressedOffsetX = 1f;
-        scenarioButtonStyle.pressedOffsetY = -1f;
-        scenarioButtonStyle.font = black;
-
-        scenarioButton = new TextButton("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()), scenarioButtonStyle);
+        scenarioButton = new TextButton("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()), textButtonStyle);
         scenarioButton.pad(20f);
         scenarioButton.getLabel().setFontScale(1f);
 
-        cameraCenterButton = new TextButton("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario), scenarioButtonStyle);
+        cameraCenterButton = new TextButton("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario), textButtonStyle);
         cameraCenterButton.pad(20f);
         cameraCenterButton.getLabel().setFontScale(1f);
 
         cameraCenterButton.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
-            cameraCenterObject = getNextCenterObject();
-            }});
+                cameraCenterObject = getNextCenterObject();
+            }
+        });
 
         scenarioButton.addListener(new ChangeListener() {
             @Override
@@ -184,44 +240,86 @@ public class OrbitScreen implements Screen {
             }
         });
 
+        TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle();
+        textFieldStyle.font = white;
+        textFieldStyle.fontColor = Color.WHITE;
+        textFieldStyle.background = defaultSkin.getDrawable("textfield");
+        simSpeedField = new TextField("", textFieldStyle);
+        simSpeedField.setMessageText("Enter sim speed (seconds/second)");
 
+        simSpeedLabel = new Label("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24) + " earth days per second", labelStyle);
 
+        simSpeedField.setTextFieldListener((textField, c) -> {
+            try {
+                double value = Double.parseDouble(textField.getText());
+                simSpeed = value;
 
+                if (simSpeed < 60) {
+                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed) + " seconds per second");
+                } else if (simSpeed < 60 * 60) {
+                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60) + " minutes per second");
+                } else if (simSpeed < 60 * 60 * 24) {
+                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60) + " hours per second");
+                } else if (simSpeed < 60 * 60 * 24 * 365.25){
+                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24) + " earth days per second");
+                } else {
+                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24 / 365.25) + " earth years per second");
+                }
+            } catch (NumberFormatException e) {
+                simSpeedLabel.setText("ERROR: Only use numbers in simulation speed input!");
+                simSpeedField.setText("");
+            }
 
-        // Table adding
+            });
 
-
-        rows = new Table[]{new Table(), new Table(), new Table()};
+        rows = new Table[]{new Table(), new Table()};
 
         rows[0].left();
-        rows[0].add(scenarioButton).pad(20);
-        rows[0].add(cameraCenterButton).pad(20).left().expandX();
+        rows[0].add(scenarioButton).pad(20).padRight(10);
+        rows[0].add(cameraCenterButton).pad(20).padLeft(10).left().expandX();
+        rows[0].add(manualTable).growX();
         table.add(rows[0]).growX();
 
         table.row();
 
-        //table.add(zoomLabel).padTop(20).padLeft(20).padRight(20);
         rows[1].center().left();
         rows[1].add(zoomLabel).padTop(20).padLeft(20).padRight(20);
-        rows[1].add(massLabelA).padTop(20).padLeft(20).padRight(20);
+        rows[1].add(simSpeedLabel).padTop(20).padLeft(20).padRight(20);
         rows[1].row();
         rows[1].add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
-        rows[1].add(massSliderA).padBottom(20).padLeft(20).padRight(20);
-
+        rows[1].add(simSpeedField).padBottom(20).padLeft(20).padRight(20);
         table.add(rows[1]).growX();
 
         table.row();
 
-       // table.add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
+        statisticsTable = new Table();
+        statisticsTable.setBackground(defaultSkin.getDrawable("default-rect"));
+        statisticsTable.setColor(124, 120 ,114, 0.7f);
+        //statisticsTable.setFillParent(true);
+        statisticsTable.bottom().right();
 
-       /* rows[2].left();
-        rows[2].add(zoomSlider).padBottom(20).padLeft(20).padRight(20);
-        table.add(rows[2]).growX();*/
+        objectAStatsLabel = new Label("", labelStyle);
+        objectBStatsLabel = new Label("", labelStyle);
+        semiMajorAxisStatsLabel = new Label("", labelStyle);
+        orbitPeriodStatsLabel = new Label("", labelStyle);
+        orbitZoomStatsLabel = new Label("", labelStyle);
 
-        table.debug();
+        statisticsTable.add(objectAStatsLabel); statisticsTable.row();
+        statisticsTable.add(objectBStatsLabel); statisticsTable.row();
+        statisticsTable.add(semiMajorAxisStatsLabel); statisticsTable.row();
+        statisticsTable.add(orbitPeriodStatsLabel); statisticsTable.row();
+        statisticsTable.add(orbitZoomStatsLabel);
 
-        for (Table row : rows) {
-            row.debug();
+        statisticsTable.pack();
+
+        table.add(statisticsTable);
+
+        if (uiDebugMode) {
+            table.debug();
+            manualTable.debug();
+            for (Table row : rows) {
+                row.debug();
+            }
         }
 
         stage.addActor(table);
@@ -242,29 +340,16 @@ public class OrbitScreen implements Screen {
     private void inputs(float delta) {
 
         scenarioButton.setText("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()));
+        cameraCenterButton.setText("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario));
+
+        zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
+        massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+        massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+
+        distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
 
         stage.act();
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.I)) {
-            scenario = OrbitScenario.sunEarth;
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.O)) {
-            scenario = OrbitScenario.earthMoon;
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
-            scenario = OrbitScenario.manualAB;
-        }
-        /*if(Gdx.input.isTouched()) {
-            Vector3 touch = new Vector3(Gdx.input.getX(), Gdx.input.getY(), 0f);
-            touch = core.viewport.getCamera().unproject(touch);
-            System.out.println(touch.x + " " + touch.y);
-        }*/
-
-        if(Gdx.input.isKeyPressed(Input.Keys.EQUALS)) {
-            core.camera.zoom += (float)(100000 * delta);
-        } else if (Gdx.input.isKeyPressed(Input.Keys.MINUS)) {
-            core.camera.zoom = Math.max(core.camera.zoom - (100000 * delta), 1);
-        }
     }
 
     private void logic(float delta) {
@@ -278,12 +363,29 @@ public class OrbitScreen implements Screen {
             manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
             customizableObjectA.updateMassKilograms(manualConstant_defaultMassKilograms);
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
+
+            massSliderA.setValue(massSliderA.getMinValue());
+            massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+
+            massSliderB.setValue(massSliderB.getMinValue());
+            massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+
+            distanceSlider.setValue(distanceSlider.getMaxValue() / 2 );
+            distanceLabel.setText(("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m"));
+
             aRadians = Math.PI;
             bRadians = 0d;
 
             cameraCenterObject = CenterObject.BARYCENTER;
         }
 
+        if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
+            massTableA.remove(); massTableB.remove(); distanceTable.remove();
+            manualActorsRemoved = true;
+        } else if (scenario == OrbitScenario.manualAB && manualActorsRemoved) {
+            manualTable.add(massTableA).growX().padRight(10); manualTable.add(massTableB).growX().padLeft(10).padRight(10); manualTable.add(distanceTable).growX().padLeft(10);
+            manualActorsRemoved = false;
+        }
 
         timeSeconds += delta;
 
@@ -331,7 +433,8 @@ public class OrbitScreen implements Screen {
             aRadians -= angularVelocity * tick * simSpeed;
             bRadians -= angularVelocity * tick * simSpeed;
 
-
+            //System.out.println(periodSeconds / 60 / 60 / 24);
+            System.out.println(Gdx.graphics.getFramesPerSecond());
         }
 
         aX = (float)(barycenterX + (Math.cos(aRadians) * aToBarycenter));
@@ -342,6 +445,9 @@ public class OrbitScreen implements Screen {
 
         aRadiusMeters = objectA.getRadiusMeters();
         bRadiusMeters = objectB.getRadiusMeters();
+
+        orbitRingScaleA = (float)(aToBarycenter * 2);
+        orbitRingScaleB = (float)(bToBaryCenter * 2);
 
         core.camera.zoom = (float)(zoomSliderMult * ((2f * Math.max(aToBarycenter + aRadiusMeters, bToBaryCenter + bRadiusMeters))/core.viewport.getWorldHeight()));
 
@@ -366,7 +472,6 @@ public class OrbitScreen implements Screen {
     }
 
     private void draw(float delta) {
-        //System.out.println(core.camera.zoom);
         ScreenUtils.clear(Color.BLACK);
         core.viewport.apply();
         core.batch.setProjectionMatrix(core.camera.combined);
@@ -396,9 +501,25 @@ public class OrbitScreen implements Screen {
         backgroundSprite.setCenter(backgroundX, backgroundY);
         backgroundSprite.setScale(core.camera.zoom);
 
+        Sprite orbitRingASprite = new Sprite(orbitRingTexture);
+        Sprite orbitRingBSprite = new Sprite(orbitRingTexture);
+        orbitRingASprite.setOriginCenter();
+        orbitRingBSprite.setOriginCenter();
+        orbitRingASprite.setCenter(barycenterX, barycenterY);
+        orbitRingBSprite.setCenter(barycenterX, barycenterY);
+        orbitRingASprite.setScale(orbitRingScaleA / orbitRingTexture.getWidth());
+        orbitRingBSprite.setScale(orbitRingScaleB / orbitRingTexture.getWidth());
+
+        statisticsTable.setPosition(
+            stage.getWidth() - statisticsTable.getWidth() - 10f,
+            10f
+        );
+
         core.batch.begin();
 
         //backgroundSprite.draw(core.batch);
+        orbitRingASprite.draw(core.batch);
+        orbitRingBSprite.draw(core.batch);
         aSprite.draw(core.batch);
         bSprite.draw(core.batch);
         barycenterSprite.draw(core.batch);
@@ -499,6 +620,8 @@ public class OrbitScreen implements Screen {
 
         backgroundTexture.dispose();
         barycenterTexture.dispose();
+
+        orbitRingTexture.dispose();
     }
 
     private class OrbitObject {
