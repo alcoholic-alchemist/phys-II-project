@@ -222,7 +222,7 @@ public class OrbitScreen implements Screen {
         scenarioButton.pad(20f);
         scenarioButton.getLabel().setFontScale(1f);
 
-        cameraCenterButton = new TextButton("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario), textButtonStyle);
+        cameraCenterButton = new TextButton("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario), textButtonStyle);
         cameraCenterButton.pad(20f);
         cameraCenterButton.getLabel().setFontScale(1f);
 
@@ -340,7 +340,7 @@ public class OrbitScreen implements Screen {
     private void inputs(float delta) {
 
         scenarioButton.setText("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()));
-        cameraCenterButton.setText("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario));
+        cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
 
         zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
         massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
@@ -464,7 +464,7 @@ public class OrbitScreen implements Screen {
 
 
 
-        cameraCenterButton.setText("Center Camera On " + getCenterObjectGoodName(getNextCenterObject(), scenario));
+        cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
 
 
 
