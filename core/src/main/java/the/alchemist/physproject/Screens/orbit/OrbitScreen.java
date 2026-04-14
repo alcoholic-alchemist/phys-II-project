@@ -1,13 +1,13 @@
 package the.alchemist.physproject.Screens.orbit;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
@@ -17,11 +17,6 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import the.alchemist.physproject.Core;
 import the.alchemist.physproject.Screens.MainMenuScreen;
-
-import javax.script.ScriptEngine;
-import javax.script.ScriptEngineManager;
-import java.lang.instrument.Instrumentation;import java.util.ArrayList;
-import java.util.concurrent.TimeUnit;
 
 public class OrbitScreen implements Screen {
     private final Core core;
@@ -77,9 +72,10 @@ public class OrbitScreen implements Screen {
     /*
      * Purely ManualAB stuff
      */
-    private final double manualConstant_defaultMassKilograms = 10E24;
-    private final double manualConstant_defaultSemiMajorAxisMeters = (50000 * 1000);
-    private final float manualConstant_defaultSliderMultiplier = 5E10f;
+    private final int manualConstant_MinExponent = 16, manualConstant_MaxExponent = 34;
+    private final double manualConstant_defaultMassKilograms = Math.pow(10, (manualConstant_MaxExponent + manualConstant_MinExponent) / 2d);
+    private final int manualConstant_MinExponentSemiMajor = 3, manualConstant_MaxExponentSemiMajor = 13;
+    private final double manualConstant_defaultSemiMajorAxisMeters = Math.pow(10, (manualConstant_MaxExponentSemiMajor + manualConstant_MinExponentSemiMajor) / 2d);
     private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 
     /*
@@ -170,35 +166,37 @@ public class OrbitScreen implements Screen {
         Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
         sliderStyle.background = defaultSkin.getDrawable("default-slider");
         sliderStyle.knob = defaultSkin.getDrawable("default-slider-knob");
+
         zoomSlider = new Slider(0.05f, 2f, 0.05f, false, sliderStyle);
         zoomSlider.setValue(1f);
-        massSliderA = new Slider(5f, 100000f, 5f, false, sliderStyle);
-        massSliderB = new Slider(5f, 100000f, 5f, false, sliderStyle);
-        distanceSlider = new Slider(1f, 2000f, 1f, false, sliderStyle);
-        distanceSlider.setValue(1000f);
+        massSliderA = new Slider(0.005f, 100f, 0.005f, false, sliderStyle);
+        massSliderA.setValue(massSliderA.getMaxValue() / 2);
+        massSliderB = new Slider(0.005f, 100f, 0.005f, false, sliderStyle);
+        massSliderB.setValue(massSliderB.getMaxValue() / 2);
+        distanceSlider = new Slider(0.005f, 100f, 0.005f, false, sliderStyle);
+        distanceSlider.setValue(distanceSlider.getMaxValue() / 2);
 
         massSliderA.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
-                float value = massSliderA.getVisualValue() * manualConstant_defaultSliderMultiplier;
-                customizableObjectA.updateMassKilograms(value);
+                double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderA.getVisualValue() / massSliderA.getMaxValue());
+                customizableObjectA.updateMassKilograms(Math.pow(10, exp));
                 massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
         }});
 
         massSliderB.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
-                float value = massSliderB.getVisualValue() * manualConstant_defaultSliderMultiplier;
-                customizableObjectB.updateMassKilograms(value);
+                double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderB.getVisualValue() / massSliderB.getMaxValue());
+                customizableObjectB.updateMassKilograms(Math.pow(10, exp));
                 massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
         }});
 
         distanceSlider.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
-                manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters * (distanceSlider.getVisualValue() / (distanceSlider.getMaxValue() / 2));
-
-
+                double exp = MathUtils.lerp(manualConstant_MinExponentSemiMajor, manualConstant_MaxExponentSemiMajor, distanceSlider.getVisualValue() / distanceSlider.getMaxValue());
+                manual_semiMajorAxisMeters = Math.pow(10, exp);
                 distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
         }});
 
@@ -206,7 +204,7 @@ public class OrbitScreen implements Screen {
         massTableB = new Table(); massTableB.center(); massTableB.add(massLabelB); massTableB.row(); massTableB.add(massSliderB);
         distanceTable = new Table(); distanceTable.center(); distanceTable.add(distanceLabel); distanceTable.row(); distanceTable.add(distanceSlider);
 
-        manualTable = new Table(); manualTable.center(); manualTable.add(massTableA).growX(); manualTable.add(massTableB).growX(); manualTable.add(distanceTable).growX();
+        manualTable = new Table(); manualTable.center(); manualTable.add(massTableA).pad(10).growX(); manualTable.add(massTableB).pad(10).growX(); manualTable.add(distanceTable).pad(10).growX();
 
         /*manualTable.center(); manualTable.add(massLabelA).padRight(10); manualTable.add(massLabelB).padLeft(10).padRight(10); manualTable.add(distanceLabel).padLeft(10);
         manualTable.row(); manualTable.add(massSliderA, massSliderB, distanceSlider);*/
@@ -371,10 +369,10 @@ public class OrbitScreen implements Screen {
             customizableObjectA.updateMassKilograms(manualConstant_defaultMassKilograms);
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
 
-            massSliderA.setValue(massSliderA.getMinValue());
+            massSliderA.setValue(massSliderA.getMaxValue() / 2);
             massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
 
-            massSliderB.setValue(massSliderB.getMinValue());
+            massSliderB.setValue(massSliderB.getMaxValue() / 2);
             massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
 
             distanceSlider.setValue(distanceSlider.getMaxValue() / 2 );
@@ -442,8 +440,6 @@ public class OrbitScreen implements Screen {
             aRadians -= angularVelocity * tick * simSpeed;
             bRadians -= angularVelocity * tick * simSpeed;
 
-            //System.out.println(periodSeconds / 60 / 60 / 24);
-            System.out.println(Gdx.graphics.getFramesPerSecond());
         }
 
         aX = (float)(barycenterX + (Math.cos(aRadians) * aToBarycenter));
