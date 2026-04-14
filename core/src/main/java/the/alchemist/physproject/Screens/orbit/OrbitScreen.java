@@ -23,6 +23,8 @@ public class OrbitScreen implements Screen {
     private static final double gravitationalConstant = 6.67E-11;
     private static final double astronomicalUnitInMeters = 149598000000d;
 
+    private boolean sunEarthRescale = true;
+
     /**
      * Simulation Time Parameters
      */
@@ -112,6 +114,12 @@ public class OrbitScreen implements Screen {
     private boolean manualActorsRemoved = false;
 
     /*
+     * Scene-2d Actors for OrbitScenario.SunEarth
+     */
+     private Label sunEarthLabel;
+     private TextButton sunSizeDisableButton;
+
+    /*
      * Finally, some statistics related stuff
      */
     private Table statisticsTable;
@@ -125,10 +133,10 @@ public class OrbitScreen implements Screen {
         this.core = core;
 
         earth = new OrbitObject(new Texture(Gdx.files.internal("orbit/earth.png")), 6371*1000, 5.972E24d);
-        sun = new OrbitObject(new Texture(Gdx.files.internal("orbit/sun.png")), 696340*1000,2E30d);
+        sun = new OrbitObject(new Texture(Gdx.files.internal("orbit/sunReal.png")), 696340*1000,2E30d);
         moon = new OrbitObject(new Texture(Gdx.files.internal("orbit/moon.png")), 1737*1000,7.346E22d);
-        customizableObjectA = new OrbitObject(new Texture(Gdx.files.internal("orbit/circleA.png")), 5000*1000, manualConstant_defaultMassKilograms);
-        customizableObjectB = new OrbitObject(new Texture(Gdx.files.internal("orbit/circleB.png")), 5000*1000, manualConstant_defaultMassKilograms);
+        customizableObjectA = new OrbitObject(new Texture(Gdx.files.internal("orbit/manualObjectA.png")), 5000*1000, manualConstant_defaultMassKilograms);
+        customizableObjectB = new OrbitObject(new Texture(Gdx.files.internal("orbit/manualObjectB.png")), 5000*1000, manualConstant_defaultMassKilograms);
 
         barycenterTexture = new Texture(Gdx.files.internal("orbit/barycenter.png"));
         backgroundTexture = new Texture(Gdx.files.internal("orbit/background.jpg"));
@@ -159,9 +167,10 @@ public class OrbitScreen implements Screen {
         Label.LabelStyle labelStyle = new Label.LabelStyle();
         labelStyle.font = white;
         zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", labelStyle);
-        massLabelA = new Label("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg", labelStyle);
-        massLabelB = new Label("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg", labelStyle);
+        massLabelA = new Label("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg", labelStyle);
+        massLabelB = new Label("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg", labelStyle);
         distanceLabel = new Label("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m", labelStyle);
+        sunEarthLabel = new Label("Sun and Earth Size Exaggerated to be Visible ", labelStyle);
 
         Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
         sliderStyle.background = defaultSkin.getDrawable("default-slider");
@@ -181,7 +190,7 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderA.getVisualValue() / massSliderA.getMaxValue());
                 customizableObjectA.updateMassKilograms(Math.pow(10, exp));
-                massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+                massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
         }});
 
         massSliderB.addListener(new ChangeListener() {
@@ -189,7 +198,7 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderB.getVisualValue() / massSliderB.getMaxValue());
                 customizableObjectB.updateMassKilograms(Math.pow(10, exp));
-                massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+                massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
         }});
 
         distanceSlider.addListener(new ChangeListener() {
@@ -235,6 +244,10 @@ public class OrbitScreen implements Screen {
         menuButton.pad(20f);
         menuButton.getLabel().setFontScale(1f);
 
+        sunSizeDisableButton = new TextButton("Disable",textButtonStyle);
+        sunSizeDisableButton.pad(20f);
+        sunSizeDisableButton.getLabel().setFontScale(1f);
+
         cameraCenterButton.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
@@ -254,6 +267,21 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 core.setScreen(new MainMenuScreen(core));
                 dispose();
+            }
+        });
+
+        sunSizeDisableButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (sunEarthRescale) {
+                    sunEarthLabel.setText("Sun and Earth Size NOT Exaggerated");
+                    sunSizeDisableButton.setText("Enable");
+                    sunEarthRescale = false;
+                } else {
+                    sunEarthLabel.setText("Sun and Earth Size Exaggerated to be Visible ");
+                    sunSizeDisableButton.setText("Disable");
+                    sunEarthRescale = true;
+                }
             }
         });
 
@@ -348,8 +376,8 @@ public class OrbitScreen implements Screen {
         cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
 
         zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
-        massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
-        massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+        massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+        massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
 
         distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
 
@@ -370,10 +398,10 @@ public class OrbitScreen implements Screen {
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
 
             massSliderA.setValue(massSliderA.getMaxValue() / 2);
-            massLabelA.setText("Object A Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+            massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
 
             massSliderB.setValue(massSliderB.getMaxValue() / 2);
-            massLabelB.setText("Object B Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+            massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
 
             distanceSlider.setValue(distanceSlider.getMaxValue() / 2 );
             distanceLabel.setText(("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m"));
@@ -386,6 +414,13 @@ public class OrbitScreen implements Screen {
             simSpeed = defaultSimSpeed;
             simSpeedField.setText("");
             simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
+
+            if (scenario == OrbitScenario.sunEarth) {
+                manualTable.add(sunEarthLabel);
+                manualTable.add(sunSizeDisableButton).padLeft(20f);
+            } else {
+                sunEarthLabel.remove();
+            }
         }
 
         if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
@@ -448,8 +483,13 @@ public class OrbitScreen implements Screen {
         bX = (float)(barycenterX + (Math.cos(bRadians) * bToBaryCenter));
         bY = (float)(barycenterY + (Math.sin(bRadians) * bToBaryCenter));
 
-        aRadiusMeters = objectA.getRadiusMeters();
-        bRadiusMeters = objectB.getRadiusMeters();
+        if (scenario == OrbitScenario.sunEarth && sunEarthRescale) {
+            aRadiusMeters = (5 * objectA.getRadiusMeters());
+            bRadiusMeters = (150 * objectB.getRadiusMeters());
+        } else {
+            aRadiusMeters = objectA.getRadiusMeters();
+            bRadiusMeters = objectB.getRadiusMeters();
+        }
 
         orbitRingScaleA = (float)(aToBarycenter * 2);
         orbitRingScaleB = (float)(bToBaryCenter * 2);
@@ -478,7 +518,6 @@ public class OrbitScreen implements Screen {
         semiMajorAxisStatsLabel.setText("Semimajor Axis (r): " + String.format("%.3E", semiMajorAxisMeters) + "m (" + String.format("%.3E", semiMajorAxisMeters / astronomicalUnitInMeters) + " au)");
         orbitPeriodStatsLabel.setText("Orbital Period: " + secondsToBestTimeUnit(periodSeconds, "%.3f"));
         simSpeedStatsLabel.setText("Simulation Speed: " + secondsToBestTimeUnit(simSpeed, "%.2f") + "; One orbit takes " + secondsToBestTimeUnit(periodSeconds / simSpeed, "%.2f") + " of real time");
-        //orbitZoomStatsLabel.setText("Zoom: " + String.format("%.3E", core.camera.zoom / core.viewport.getWorldHeight()) + "m (base zoom * multiplier)");
 
         previousCycleScenario = scenario;
     }
@@ -574,7 +613,7 @@ public class OrbitScreen implements Screen {
                     case earthMoon:
                         return "the Earth";
                     default:
-                        return "Object A";
+                        return "Green";
                 }
             case OBJECT_B:
                 switch(currentScenario) {
@@ -583,7 +622,7 @@ public class OrbitScreen implements Screen {
                     case earthMoon:
                         return "the Moon";
                     default:
-                        return "Object B";
+                        return "Orange";
                 }
             default:
                 return "the Barycenter";
