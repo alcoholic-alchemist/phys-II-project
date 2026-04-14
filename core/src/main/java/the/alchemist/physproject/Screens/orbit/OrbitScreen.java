@@ -15,18 +15,26 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import the.alchemist.physproject.Core;import java.lang.instrument.Instrumentation;import java.util.ArrayList;
+import the.alchemist.physproject.Core;
+import the.alchemist.physproject.Screens.MainMenuScreen;
+
+import javax.script.ScriptEngine;
+import javax.script.ScriptEngineManager;
+import java.lang.instrument.Instrumentation;import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
 
 public class OrbitScreen implements Screen {
     private final Core core;
     private static final double gravitationalConstant = 6.67E-11;
+    private static final double astronomicalUnitInMeters = 149598000000d;
 
     /**
      * Simulation Time Parameters
      */
     private float timeSeconds = 0f;
     private static final float tick = (float)1/1000;
-    private double simSpeed = (double)3600*24;
+    private static final double defaultSimSpeed = (double)3600*24;
+    private double simSpeed = defaultSimSpeed;
 
     /**
      * Declares the Three Types of Scenarios that {@link OrbitScreen} can show
@@ -97,6 +105,7 @@ public class OrbitScreen implements Screen {
     private Label zoomLabel, simSpeedLabel;
     private Slider zoomSlider;
     private TextField simSpeedField;
+    private TextButton menuButton;
 
     /*
      * Scene-2d Actors for OrbitScenario.ManualAB
@@ -114,9 +123,7 @@ public class OrbitScreen implements Screen {
     private Label objectBStatsLabel;
     private Label semiMajorAxisStatsLabel;
     private Label orbitPeriodStatsLabel;
-    private Label orbitZoomStatsLabel;
-    //TODO, MAKE MORE LABEL STATS IG IDK WHAT ELSE WE NEED!
-
+    private Label simSpeedStatsLabel;
 
     public OrbitScreen(Core core) {
         this.core = core;
@@ -226,6 +233,10 @@ public class OrbitScreen implements Screen {
         cameraCenterButton.pad(20f);
         cameraCenterButton.getLabel().setFontScale(1f);
 
+        menuButton = new TextButton("Main Menu", textButtonStyle);
+        menuButton.pad(20f);
+        menuButton.getLabel().setFontScale(1f);
+
         cameraCenterButton.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
@@ -240,6 +251,14 @@ public class OrbitScreen implements Screen {
             }
         });
 
+        menuButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                core.setScreen(new MainMenuScreen(core));
+                dispose();
+            }
+        });
+
         TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle();
         textFieldStyle.font = white;
         textFieldStyle.fontColor = Color.WHITE;
@@ -251,26 +270,13 @@ public class OrbitScreen implements Screen {
 
         simSpeedField.setTextFieldListener((textField, c) -> {
             try {
-                double value = Double.parseDouble(textField.getText());
-                simSpeed = value;
-
-                if (simSpeed < 60) {
-                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed) + " seconds per second");
-                } else if (simSpeed < 60 * 60) {
-                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60) + " minutes per second");
-                } else if (simSpeed < 60 * 60 * 24) {
-                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60) + " hours per second");
-                } else if (simSpeed < 60 * 60 * 24 * 365.25){
-                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24) + " earth days per second");
-                } else {
-                    simSpeedLabel.setText("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24 / 365.25) + " earth years per second");
-                }
+                simSpeed = Double.parseDouble(textField.getText());
+                simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
             } catch (NumberFormatException e) {
                 simSpeedLabel.setText("ERROR: Only use numbers in simulation speed input!");
                 simSpeedField.setText("");
             }
-
-            });
+        });
 
         rows = new Table[]{new Table(), new Table()};
 
@@ -292,27 +298,28 @@ public class OrbitScreen implements Screen {
 
         table.row();
 
+        table.add(menuButton).bottom().left().expand();
+
         statisticsTable = new Table();
         statisticsTable.setBackground(defaultSkin.getDrawable("default-rect"));
         statisticsTable.setColor(124, 120 ,114, 0.7f);
-        //statisticsTable.setFillParent(true);
         statisticsTable.bottom().right();
 
         objectAStatsLabel = new Label("", labelStyle);
         objectBStatsLabel = new Label("", labelStyle);
         semiMajorAxisStatsLabel = new Label("", labelStyle);
         orbitPeriodStatsLabel = new Label("", labelStyle);
-        orbitZoomStatsLabel = new Label("", labelStyle);
+        simSpeedStatsLabel = new Label("", labelStyle);
 
-        statisticsTable.add(objectAStatsLabel); statisticsTable.row();
-        statisticsTable.add(objectBStatsLabel); statisticsTable.row();
-        statisticsTable.add(semiMajorAxisStatsLabel); statisticsTable.row();
-        statisticsTable.add(orbitPeriodStatsLabel); statisticsTable.row();
-        statisticsTable.add(orbitZoomStatsLabel);
+        statisticsTable.add(objectAStatsLabel).left(); statisticsTable.row();
+        statisticsTable.add(objectBStatsLabel).left(); statisticsTable.row();
+        statisticsTable.add(semiMajorAxisStatsLabel).left(); statisticsTable.row();
+        statisticsTable.add(orbitPeriodStatsLabel).left(); statisticsTable.row();
+        statisticsTable.add(simSpeedStatsLabel).left();
 
         statisticsTable.pack();
 
-        table.add(statisticsTable);
+        table.add(statisticsTable).bottom().right().pad(20f);
 
         if (uiDebugMode) {
             table.debug();
@@ -377,6 +384,10 @@ public class OrbitScreen implements Screen {
             bRadians = 0d;
 
             cameraCenterObject = CenterObject.BARYCENTER;
+
+            simSpeed = defaultSimSpeed;
+            simSpeedField.setText("");
+            simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
         }
 
         if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
@@ -395,7 +406,7 @@ public class OrbitScreen implements Screen {
             case sunEarth:
                 objectA = sun;
                 objectB = earth;
-                semiMajorAxisMeters = 149598000000d;
+                semiMajorAxisMeters = astronomicalUnitInMeters;
                 break;
             case earthMoon:
                 objectA = earth;
@@ -421,14 +432,12 @@ public class OrbitScreen implements Screen {
         double aToBarycenter = semiMajorAxisMeters * ( objectB.getMassKilograms() / (objectB.getMassKilograms()+objectA.getMassKilograms()) );
         double bToBaryCenter = semiMajorAxisMeters - aToBarycenter;
 
-
+        //both orbit clockwise around it at same period, just different radius, therefore only one periodSeconds value is needed.
+        double periodSeconds = Math.sqrt(((4 * Math.pow(Math.PI, 2) * Math.pow(semiMajorAxisMeters, 3)) / (gravitationalConstant * (objectB.getMassKilograms() + objectA.getMassKilograms()))));
+        double angularVelocity = (2 * Math.PI) / periodSeconds;
 
         while(timeSeconds > tick) {
             timeSeconds -= tick;
-
-            //both orbit clockwise around it at same period, just different radius, therefore only one periodSeconds value is needed.
-            double periodSeconds = Math.sqrt(((4 * Math.pow(Math.PI, 2) * Math.pow(semiMajorAxisMeters, 3)) / (gravitationalConstant * (objectB.getMassKilograms() + objectA.getMassKilograms()))));
-            double angularVelocity = (2 * Math.PI) / periodSeconds;
 
             aRadians -= angularVelocity * tick * simSpeed;
             bRadians -= angularVelocity * tick * simSpeed;
@@ -462,11 +471,18 @@ public class OrbitScreen implements Screen {
                 core.camera.position.set(barycenterX, barycenterY, 0);
         }
 
-
-
+        //Scene 2d text updates
         cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
-
-
+        objectAStatsLabel.setText
+            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_A, scenario) + "; Mass: " + String.format("%.3E", objectA.getMassKilograms())
+                + "Kg; Km to Barycenter: " + String.format("%.3E", aToBarycenter / 1000) + "Km");
+        objectBStatsLabel.setText
+            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_B, scenario) + "; Mass: " + String.format("%.3E", objectB.getMassKilograms())
+                + "Kg; Km to Barycenter: " + String.format("%.3E", bToBaryCenter / 1000) + "Km");
+        semiMajorAxisStatsLabel.setText("Semimajor Axis (r): " + String.format("%.3E", semiMajorAxisMeters) + "m (" + String.format("%.3E", semiMajorAxisMeters / astronomicalUnitInMeters) + " au)");
+        orbitPeriodStatsLabel.setText("Orbital Period: " + secondsToBestTimeUnit(periodSeconds, "%.3f"));
+        simSpeedStatsLabel.setText("Simulation Speed: " + secondsToBestTimeUnit(simSpeed, "%.2f") + "; One orbit takes " + secondsToBestTimeUnit(periodSeconds / simSpeed, "%.2f") + " of real time");
+        //orbitZoomStatsLabel.setText("Zoom: " + String.format("%.3E", core.camera.zoom / core.viewport.getWorldHeight()) + "m (base zoom * multiplier)");
 
         previousCycleScenario = scenario;
     }
@@ -622,6 +638,24 @@ public class OrbitScreen implements Screen {
         barycenterTexture.dispose();
 
         orbitRingTexture.dispose();
+    }
+
+    private String secondsToBestTimeUnit(double valueSeconds, String stringFormat) {
+        if (valueSeconds < 60) {
+            return String.format(stringFormat, valueSeconds) + " seconds";
+        }
+        else if (valueSeconds < 60 * 60) {
+            return String.format(stringFormat, valueSeconds / 60) + " minutes";
+        }
+        else if (valueSeconds < 60 * 60 * 24) {
+            return String.format(stringFormat, valueSeconds / 60 / 60) + " hours";
+        }
+        else if (valueSeconds < 60 * 60 * 24 * 365.25) {
+            return String.format(stringFormat, valueSeconds / 60 / 60 / 24) + " earth days";
+        }
+        else {
+            return String.format(stringFormat, valueSeconds / 60 / 60 / 24 / 365.25) + " earth years";
+        }
     }
 
     private class OrbitObject {

@@ -4,9 +4,14 @@ package the.alchemist.physproject.Screens;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.ScreenUtils;
 
+import com.badlogic.gdx.utils.viewport.FitViewport;
 import the.alchemist.physproject.Core;
 import the.alchemist.physproject.Screens.orbit.OrbitScreen;
 
@@ -15,21 +20,36 @@ public class MainMenuScreen implements Screen {
 
     public MainMenuScreen(Core core) {
         this.core = core;
-        core.setScreen(null);
     }
 
     @Override
     public void show() {
+        TextureAtlas atlas = new TextureAtlas(Gdx.files.internal("atlas/customAtlas.atlas"));
+        Skin skin = new Skin(atlas);
+        BitmapFont white = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
+        BitmapFont black = new BitmapFont(Gdx.files.internal("fonts/black.fnt"), false);
 
+        FitViewport stageViewport = new FitViewport(core.viewport.getWorldWidth(), core.viewport.getWorldHeight());
+        Stage stage = new Stage(stageViewport);
+        Gdx.input.setInputProcessor(stage);
+
+        Table table = new Table(skin);
+        table.setFillParent(true);
+        table.center();
+
+
+
+
+        stage.addActor(table);
     }
 
     @Override
     public void render(float delta) {
-        ScreenUtils.clear(Color.BLUE);
+        ScreenUtils.clear(Color.WHITE);
         core.viewport.apply();
         core.batch.setProjectionMatrix(core.viewport.getCamera().combined);
-        
-        
+
+
         core.batch.begin();
 
         core.font.setColor(Color.RED);
