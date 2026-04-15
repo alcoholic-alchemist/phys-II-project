@@ -248,6 +248,7 @@ public class OrbitScreen implements Screen {
         menuButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
+                core.camera.zoom = 1f;
                 core.setScreen(new MainMenuScreen(core));
                 dispose();
             }
