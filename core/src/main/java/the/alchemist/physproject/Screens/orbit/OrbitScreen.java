@@ -4,9 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.Sprite;
-import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -22,8 +20,6 @@ public class OrbitScreen implements Screen {
     private final Core core;
     private static final double gravitationalConstant = 6.67E-11;
     private static final double astronomicalUnitInMeters = 149598000000d;
-
-    private boolean sunEarthRescale = true;
 
     /**
      * Simulation Time Parameters
@@ -71,26 +67,13 @@ public class OrbitScreen implements Screen {
     private final Texture orbitRingTexture;
     private float orbitRingScaleA, orbitRingScaleB;
 
-    /*
-     * Purely ManualAB stuff
-     */
-    private final int manualConstant_MinExponent = 16, manualConstant_MaxExponent = 34;
-    private final double manualConstant_defaultMassKilograms = Math.pow(10, (manualConstant_MaxExponent + manualConstant_MinExponent) / 2d);
-    private final int manualConstant_MinExponentSemiMajor = 3, manualConstant_MaxExponentSemiMajor = 13;
-    private final double manualConstant_defaultSemiMajorAxisMeters = Math.pow(10, (manualConstant_MaxExponentSemiMajor + manualConstant_MinExponentSemiMajor) / 2d);
-    private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 
     /*
      * Scene-2d Stuff
      */
     private static final boolean uiDebugMode = false;
     private Stage stage;
-    private TextureAtlas atlas;
-    private Skin skin;
-    private TextureAtlas defaultAtlas;
-    private Skin defaultSkin;
     private Table table;
-    private BitmapFont white, black;
     private FitViewport stageViewport;
     private Table[] rows;
 
@@ -106,18 +89,24 @@ public class OrbitScreen implements Screen {
     private TextButton menuButton;
 
     /*
-     * Scene-2d Actors for OrbitScenario.ManualAB
+     * OrbitScenario.manualAB specific
      */
     private Label massLabelA, massLabelB, distanceLabel;
     private Slider massSliderA, massSliderB, distanceSlider;
     private Table manualTable, massTableA, massTableB, distanceTable;
     private boolean manualActorsRemoved = false;
+    private final int manualConstant_MinExponent = 16, manualConstant_MaxExponent = 34;
+    private final double manualConstant_defaultMassKilograms = Math.pow(10, (manualConstant_MaxExponent + manualConstant_MinExponent) / 2d);
+    private final int manualConstant_MinExponentSemiMajor = 3, manualConstant_MaxExponentSemiMajor = 13;
+    private final double manualConstant_defaultSemiMajorAxisMeters = Math.pow(10, (manualConstant_MaxExponentSemiMajor + manualConstant_MinExponentSemiMajor) / 2d);
+    private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 
     /*
-     * Scene-2d Actors for OrbitScenario.SunEarth
+     * OrbitScenario.sunEarth
      */
      private Label sunEarthLabel;
      private TextButton sunSizeDisableButton;
+     private boolean sunEarthRescale = true;
 
     /*
      * Finally, some statistics related stuff
@@ -146,26 +135,18 @@ public class OrbitScreen implements Screen {
 
     @Override
     public void show() {
-
-        //Base ui features register
-        atlas = new TextureAtlas(Gdx.files.internal("atlas/customAtlas.atlas"));
-        skin = new Skin(atlas);
-        defaultAtlas = new TextureAtlas(Gdx.files.internal("atlas/uiskin.atlas"));
-        defaultSkin = new Skin(defaultAtlas);
-        white = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
-        black = new BitmapFont(Gdx.files.internal("fonts/black.fnt"), false);
-
         //Stage and Table register
         stageViewport = new FitViewport(core.viewport.getWorldWidth(), core.viewport.getWorldHeight());
         stage = new Stage(stageViewport);
         Gdx.input.setInputProcessor(stage);
 
-        table = new Table(skin);
+        table = new Table(core.skin);
         table.setFillParent(true);
         table.top().left();
 
         Label.LabelStyle labelStyle = new Label.LabelStyle();
-        labelStyle.font = white;
+        labelStyle.font = core.font;
+        labelStyle.fontColor = Color.WHITE;
         zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", labelStyle);
         massLabelA = new Label("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg", labelStyle);
         massLabelB = new Label("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg", labelStyle);
@@ -173,8 +154,8 @@ public class OrbitScreen implements Screen {
         sunEarthLabel = new Label("Sun and Earth Size Exaggerated to be Visible ", labelStyle);
 
         Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
-        sliderStyle.background = defaultSkin.getDrawable("default-slider");
-        sliderStyle.knob = defaultSkin.getDrawable("default-slider-knob");
+        sliderStyle.background = core.defaultSkin.getDrawable("default-slider");
+        sliderStyle.knob = core.defaultSkin.getDrawable("default-slider-knob");
 
         zoomSlider = new Slider(0.05f, 2f, 0.05f, false, sliderStyle);
         zoomSlider.setValue(1f);
@@ -226,11 +207,12 @@ public class OrbitScreen implements Screen {
         }});
 
         TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle();
-        textButtonStyle.up = skin.getDrawable("buttonUp");
-        textButtonStyle.down = skin.getDrawable("buttonDown");
+        textButtonStyle.up = core.skin.getDrawable("buttonUp");
+        textButtonStyle.down = core.skin.getDrawable("buttonDown");
         textButtonStyle.pressedOffsetX = 1f;
         textButtonStyle.pressedOffsetY = -1f;
-        textButtonStyle.font = black;
+        textButtonStyle.font = core.font;
+        textButtonStyle.fontColor = Color.BLACK;
 
         scenarioButton = new TextButton("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()), textButtonStyle);
         scenarioButton.pad(20f);
@@ -286,9 +268,9 @@ public class OrbitScreen implements Screen {
         });
 
         TextField.TextFieldStyle textFieldStyle = new TextField.TextFieldStyle();
-        textFieldStyle.font = white;
+        textFieldStyle.font = core.font;
         textFieldStyle.fontColor = Color.WHITE;
-        textFieldStyle.background = defaultSkin.getDrawable("textfield");
+        textFieldStyle.background = core.defaultSkin.getDrawable("textfield");
         simSpeedField = new TextField("", textFieldStyle);
         simSpeedField.setMessageText("Enter sim speed (seconds/second)");
 
@@ -327,7 +309,7 @@ public class OrbitScreen implements Screen {
         table.add(menuButton).bottom().left().expand();
 
         statisticsTable = new Table();
-        statisticsTable.setBackground(defaultSkin.getDrawable("default-rect"));
+        statisticsTable.setBackground(core.defaultSkin.getDrawable("default-rect"));
         statisticsTable.setColor(124, 120 ,114, 0.7f);
         statisticsTable.bottom().right();
 
@@ -415,20 +397,21 @@ public class OrbitScreen implements Screen {
             simSpeedField.setText("");
             simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
 
+            if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
+                massTableA.remove(); massTableB.remove(); distanceTable.remove();
+                manualActorsRemoved = true;
+            } else if (scenario == OrbitScenario.manualAB && manualActorsRemoved) {
+                manualTable.add(massTableA).growX().padRight(10); manualTable.add(massTableB).growX().padLeft(10).padRight(10); manualTable.add(distanceTable).growX().padLeft(10);
+                manualActorsRemoved = false;
+            }
+/*
             if (scenario == OrbitScenario.sunEarth) {
                 manualTable.add(sunEarthLabel);
-                manualTable.add(sunSizeDisableButton).padLeft(20f);
+                manualTable.add(sunSizeDisableButton);
             } else {
                 sunEarthLabel.remove();
-            }
-        }
-
-        if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
-            massTableA.remove(); massTableB.remove(); distanceTable.remove();
-            manualActorsRemoved = true;
-        } else if (scenario == OrbitScenario.manualAB && manualActorsRemoved) {
-            manualTable.add(massTableA).growX().padRight(10); manualTable.add(massTableB).growX().padLeft(10).padRight(10); manualTable.add(distanceTable).growX().padLeft(10);
-            manualActorsRemoved = false;
+                sunSizeDisableButton.remove();
+            }*/
         }
 
         timeSeconds += delta;

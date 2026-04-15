@@ -8,6 +8,8 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 
@@ -17,20 +19,32 @@ import the.alchemist.physproject.Screens.MainMenuScreen;
 public class Core extends Game {
 
     public SpriteBatch batch;
-	public BitmapFont font;
 	public FitViewport viewport;
     public GlyphLayout layout;
     public OrthographicCamera camera;
 
+    // Scene 2D related stuff
+    private TextureAtlas customTextureAtlas;
+    public Skin skin;
+    public BitmapFont font;
+
+    private TextureAtlas defaultAtlas;
+    public Skin defaultSkin;
+
 
 	public void create() {
 		batch = new SpriteBatch();
-		font = new BitmapFont();
         camera = new OrthographicCamera();
 		viewport = new FitViewport(2560, 1440, camera);
         layout = new GlyphLayout();
-		font.setUseIntegerPositions(false);
-		font.getData().setScale(viewport.getWorldHeight() / Gdx.graphics.getHeight());
+
+        // Scene 2D initialization
+        customTextureAtlas = new TextureAtlas(Gdx.files.internal("atlas/customAtlas.atlas"));
+        skin = new Skin(customTextureAtlas);
+        font = new BitmapFont(Gdx.files.internal("fonts/white.fnt"), false);
+
+        defaultAtlas = new TextureAtlas(Gdx.files.internal("atlas/uiskin.atlas"));
+        defaultSkin = new Skin(defaultAtlas);
 
 		this.setScreen(new MainMenuScreen(this));
 	}
@@ -41,6 +55,12 @@ public class Core extends Game {
 
 	public void dispose() {
 		batch.dispose();
-		font.dispose();
+
+        customTextureAtlas.dispose();
+        skin.dispose();
+
+        font.dispose();
+        defaultAtlas.dispose();
+        defaultSkin.dispose();
 	}
 }
