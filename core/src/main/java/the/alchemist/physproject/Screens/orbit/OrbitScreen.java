@@ -15,6 +15,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import the.alchemist.physproject.Core;
 import the.alchemist.physproject.Screens.MainMenuScreen;
+import the.alchemist.physproject.utils.StringFormatUtil;
 
 public class OrbitScreen implements Screen {
     private final Core core;
@@ -148,9 +149,9 @@ public class OrbitScreen implements Screen {
         labelStyle.font = core.font;
         labelStyle.fontColor = Color.WHITE;
         zoomLabel = new Label("Camera Zoom Multiplier = " + zoomSliderMult + "x", labelStyle);
-        massLabelA = new Label("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg", labelStyle);
-        massLabelB = new Label("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg", labelStyle);
-        distanceLabel = new Label("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m", labelStyle);
+        massLabelA = new Label("Green Mass = " + StringFormatUtil.sciSig(customizableObjectA.getMassKilograms(), 3) + "Kg", labelStyle);
+        massLabelB = new Label("Orange Mass = " + StringFormatUtil.sciSig(customizableObjectB.getMassKilograms(), 3) + "Kg", labelStyle);
+        distanceLabel = new Label("Semimajor Axis = " + StringFormatUtil.sciSig(manual_semiMajorAxisMeters, 3) + "m", labelStyle);
         sunEarthLabel = new Label("Sun and Earth Size Exaggerated to be Visible ", labelStyle);
 
         Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
@@ -171,7 +172,7 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderA.getVisualValue() / massSliderA.getMaxValue());
                 customizableObjectA.updateMassKilograms(Math.pow(10, exp));
-                massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+                massLabelA.setText("Green Mass = " + StringFormatUtil.sciSig(customizableObjectA.getMassKilograms(), 3) + "Kg");
         }});
 
         massSliderB.addListener(new ChangeListener() {
@@ -179,7 +180,7 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 double exp = MathUtils.lerp(manualConstant_MinExponent, manualConstant_MaxExponent, massSliderB.getVisualValue() / massSliderB.getMaxValue());
                 customizableObjectB.updateMassKilograms(Math.pow(10, exp));
-                massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+                massLabelB.setText("Orange Mass = " + StringFormatUtil.sciSig(customizableObjectB.getMassKilograms(), 3) + "Kg");
         }});
 
         distanceSlider.addListener(new ChangeListener() {
@@ -187,7 +188,7 @@ public class OrbitScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 double exp = MathUtils.lerp(manualConstant_MinExponentSemiMajor, manualConstant_MaxExponentSemiMajor, distanceSlider.getVisualValue() / distanceSlider.getMaxValue());
                 manual_semiMajorAxisMeters = Math.pow(10, exp);
-                distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
+                distanceLabel.setText("Semimajor Axis = " + StringFormatUtil.sciSig(manual_semiMajorAxisMeters, 3) + "m");
         }});
 
         massTableA = new Table(); massTableA.center(); massTableA.add(massLabelA); massTableA.row(); massTableA.add(massSliderA);
@@ -203,7 +204,7 @@ public class OrbitScreen implements Screen {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
                 zoomSliderMult = zoomSlider.getVisualValue();
-                zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
+                zoomLabel.setText("Camera Zoom Multiplier = " + StringFormatUtil.formatDecimals(zoomSliderMult, 2) + "x");
         }});
 
         TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle();
@@ -274,12 +275,12 @@ public class OrbitScreen implements Screen {
         simSpeedField = new TextField("", textFieldStyle);
         simSpeedField.setMessageText("Enter sim speed (seconds/second)");
 
-        simSpeedLabel = new Label("Sim Speed = " + String.format("%.2f", simSpeed / 60 / 60 / 24) + " earth days per second", labelStyle);
+        simSpeedLabel = new Label("Sim Speed = " + StringFormatUtil.formatDecimals(simSpeed / 60 / 60 / 24, 2) + " earth days per second", labelStyle);
 
         simSpeedField.setTextFieldListener((textField, c) -> {
             try {
                 simSpeed = Double.parseDouble(textField.getText());
-                simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
+                simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnitDecimals(simSpeed, 2) + " per second");
             } catch (NumberFormatException e) {
                 simSpeedLabel.setText("ERROR: Only use numbers in simulation speed input!");
                 simSpeedField.setText("");
@@ -357,11 +358,11 @@ public class OrbitScreen implements Screen {
         scenarioButton.setText("Change Scenario to " + getOrbitScenarioGoodName(getNextOrbitScenario()));
         cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
 
-        zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", zoomSliderMult) + "x");
-        massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
-        massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+        zoomLabel.setText("Camera Zoom Multiplier = " + StringFormatUtil.formatDecimals(zoomSliderMult, 2) + "x");
+        massLabelA.setText("Green Mass = " + StringFormatUtil.sciSig(customizableObjectA.getMassKilograms(), 3) + "Kg");
+        massLabelB.setText("Orange Mass = " + StringFormatUtil.sciSig(customizableObjectB.getMassKilograms(),3) + "Kg");
 
-        distanceLabel.setText("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m");
+        distanceLabel.setText("Semimajor Axis = " + StringFormatUtil.sciSig(manual_semiMajorAxisMeters, 3) + "m");
 
         stage.act();
 
@@ -373,20 +374,20 @@ public class OrbitScreen implements Screen {
         if (scenario != previousCycleScenario) {
             zoomSliderMult = 1.0f;
             zoomSlider.setValue(1.0f);
-            zoomLabel.setText("Camera Zoom Multiplier = " + String.format("%.2f", 1.0f) + "x");
+            zoomLabel.setText("Camera Zoom Multiplier = " + StringFormatUtil.formatDecimals(1.0, 2) + "x");
 
             manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
             customizableObjectA.updateMassKilograms(manualConstant_defaultMassKilograms);
             customizableObjectB.updateMassKilograms(manualConstant_defaultMassKilograms);
 
             massSliderA.setValue(massSliderA.getMaxValue() / 2);
-            massLabelA.setText("Green Mass = " + String.format("%.3E", customizableObjectA.getMassKilograms()) + "Kg");
+            massLabelA.setText("Green Mass = " + StringFormatUtil.sciSig(customizableObjectA.getMassKilograms(), 3) + "Kg");
 
             massSliderB.setValue(massSliderB.getMaxValue() / 2);
-            massLabelB.setText("Orange Mass = " + String.format("%.3E", customizableObjectB.getMassKilograms()) + "Kg");
+            massLabelB.setText("Orange Mass = " + StringFormatUtil.sciSig(customizableObjectB.getMassKilograms(),3) + "Kg");
 
             distanceSlider.setValue(distanceSlider.getMaxValue() / 2 );
-            distanceLabel.setText(("Semimajor Axis = " + String.format("%.3E", manual_semiMajorAxisMeters) + "m"));
+            distanceLabel.setText(("Semimajor Axis = " + StringFormatUtil.sciSig(manual_semiMajorAxisMeters, 3) + "m"));
 
             aRadians = Math.PI;
             bRadians = 0d;
@@ -395,23 +396,29 @@ public class OrbitScreen implements Screen {
 
             simSpeed = defaultSimSpeed;
             simSpeedField.setText("");
-            simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnit(simSpeed, "%.2f") + " per second");
+            simSpeedLabel.setText("Sim Speed = " + secondsToBestTimeUnitDecimals(simSpeed, 2) + " per second");
+
+
 
             if (scenario != OrbitScenario.manualAB && !manualActorsRemoved) {
                 massTableA.remove(); massTableB.remove(); distanceTable.remove();
                 manualActorsRemoved = true;
             } else if (scenario == OrbitScenario.manualAB && manualActorsRemoved) {
+
+                manualTable.clear();
                 manualTable.add(massTableA).growX().padRight(10); manualTable.add(massTableB).growX().padLeft(10).padRight(10); manualTable.add(distanceTable).growX().padLeft(10);
                 manualActorsRemoved = false;
             }
-/*
+
             if (scenario == OrbitScenario.sunEarth) {
+
+                manualTable.clear();
                 manualTable.add(sunEarthLabel);
                 manualTable.add(sunSizeDisableButton);
             } else {
                 sunEarthLabel.remove();
                 sunSizeDisableButton.remove();
-            }*/
+            }
         }
 
         timeSeconds += delta;
@@ -493,14 +500,14 @@ public class OrbitScreen implements Screen {
         //Scene 2d text updates
         cameraCenterButton.setText("Center Camera on " + getCenterObjectGoodName(getNextCenterObject(), scenario));
         objectAStatsLabel.setText
-            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_A, scenario) + "; Mass: " + String.format("%.3E", objectA.getMassKilograms())
-                + "Kg; Km to Barycenter: " + String.format("%.3E", aToBarycenter / 1000) + "Km");
+            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_A, scenario) + "; Mass: " + StringFormatUtil.sciSig(objectA.getMassKilograms(),3)
+                + "Kg; Km to Barycenter: " + StringFormatUtil.sciSig(aToBarycenter / 1000, 3) + "Km");
         objectBStatsLabel.setText
-            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_B, scenario) + "; Mass: " + String.format("%.3E", objectB.getMassKilograms())
-                + "Kg; Km to Barycenter: " + String.format("%.3E", bToBaryCenter / 1000) + "Km");
-        semiMajorAxisStatsLabel.setText("Semimajor Axis (r): " + String.format("%.3E", semiMajorAxisMeters) + "m (" + String.format("%.3E", semiMajorAxisMeters / astronomicalUnitInMeters) + " au)");
-        orbitPeriodStatsLabel.setText("Orbital Period: " + secondsToBestTimeUnit(periodSeconds, "%.3f"));
-        simSpeedStatsLabel.setText("Simulation Speed: " + secondsToBestTimeUnit(simSpeed, "%.2f") + "; One orbit takes " + secondsToBestTimeUnit(periodSeconds / simSpeed, "%.2f") + " of real time");
+            ("Name: " + getCenterObjectGoodName(CenterObject.OBJECT_B, scenario) + "; Mass: " + StringFormatUtil.sciSig(objectB.getMassKilograms(), 3)
+                + "Kg; Km to Barycenter: " + StringFormatUtil.sciSig(bToBaryCenter / 1000, 3) + "Km");
+        semiMajorAxisStatsLabel.setText("Semimajor Axis (r): " + StringFormatUtil.sciSig(semiMajorAxisMeters, 3) + "m (" +  StringFormatUtil.sciSig(semiMajorAxisMeters / astronomicalUnitInMeters, 3)+ " au)");
+        orbitPeriodStatsLabel.setText("Orbital Period: " + secondsToBestTimeUnitDecimals(periodSeconds, 3));
+        simSpeedStatsLabel.setText("Simulation Speed: " + secondsToBestTimeUnitDecimals(simSpeed, 2) + "; One orbit takes " + secondsToBestTimeUnitDecimals(periodSeconds / simSpeed, 2) + " of real time");
 
         previousCycleScenario = scenario;
     }
@@ -658,21 +665,21 @@ public class OrbitScreen implements Screen {
         orbitRingTexture.dispose();
     }
 
-    private String secondsToBestTimeUnit(double valueSeconds, String stringFormat) {
+    private String secondsToBestTimeUnitDecimals(double valueSeconds, int decimals) {
         if (valueSeconds < 60) {
-            return String.format(stringFormat, valueSeconds) + " seconds";
+            return StringFormatUtil.formatDecimals(valueSeconds, decimals) + " seconds";
         }
         else if (valueSeconds < 60 * 60) {
-            return String.format(stringFormat, valueSeconds / 60) + " minutes";
+            return StringFormatUtil.formatDecimals(valueSeconds / 60, decimals) + " minutes";
         }
         else if (valueSeconds < 60 * 60 * 24) {
-            return String.format(stringFormat, valueSeconds / 60 / 60) + " hours";
+            return StringFormatUtil.formatDecimals(valueSeconds / 60 / 60, decimals) + " hours";
         }
         else if (valueSeconds < 60 * 60 * 24 * 365.25) {
-            return String.format(stringFormat, valueSeconds / 60 / 60 / 24) + " earth days";
+            return StringFormatUtil.formatDecimals(valueSeconds / 60 / 60 / 24, decimals) + " earth days";
         }
         else {
-            return String.format(stringFormat, valueSeconds / 60 / 60 / 24 / 365.25) + " earth years";
+            return StringFormatUtil.formatDecimals(valueSeconds / 60 / 60 / 24 / 365.25, decimals) + " earth years";
         }
     }
 
