@@ -2,6 +2,9 @@ package the.alchemist.physproject.Screens.bankcurve;
 
 import com.badlogic.gdx.graphics.Texture;
 
+/**
+ * Wrapper of things for a Ramp Type, its Texture for the {@link BankedCurvesScreen}, and its coefficient of friction.
+ */
 public class Ramp {
     private final Texture rampTexture;
     private final double coefficientFriction;
@@ -11,7 +14,7 @@ public class Ramp {
         this.coefficientFriction = coefficientFriction;
     }
 
-    public Texture getRampTexture() {
+    public Texture getTexture() {
         return rampTexture;
     }
 

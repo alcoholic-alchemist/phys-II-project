@@ -1,26 +1,21 @@
 package the.alchemist.physproject.Screens;
 
-
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Sprite;
-import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
-import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
-import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
-import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import the.alchemist.physproject.Core;
-import the.alchemist.physproject.Screens.orbit.OrbitScreen;
+import the.alchemist.physproject.Screens.bankcurve.BankedCurvesScreen;
+import the.alchemist.physproject.Screens.bankcurve.RampType;import the.alchemist.physproject.Screens.orbit.OrbitScreen;
 
 public class MainMenuScreen implements Screen {
     private final Core core;
@@ -38,7 +33,6 @@ public class MainMenuScreen implements Screen {
     public void show() {
         FitViewport stageViewport = new FitViewport(core.viewport.getWorldWidth(), core.viewport.getWorldHeight());
 
-
         Label.LabelStyle labelStyle = new Label.LabelStyle();
         labelStyle.font = core.font;
         labelStyle.fontColor = Color.GOLD;
@@ -50,7 +44,6 @@ public class MainMenuScreen implements Screen {
         table.align(Align.top);
         table.setFillParent(true);
 
-        table.debug();
         table.add(label).pad(20f);
         table.row();
 
@@ -73,19 +66,19 @@ public class MainMenuScreen implements Screen {
                 dispose();
             } else if (touchPos.x < core.viewport.getWorldHeight() / 2) {
                 core.camera.zoom = 1f;
-                core.setScreen(null);
+                core.setScreen(new BankedCurvesScreen(core));
                 dispose();
             }
         }
-        stage.act();
     }
 
     private void logic (float delta) {
+        stage.act(delta);
+
         core.camera.position.set(core.viewport.getWorldWidth() / 2, core.viewport.getWorldHeight() / 2, 0);
 
         backgroundSprite.setOriginCenter();
         backgroundSprite.setCenter(core.viewport.getWorldWidth() / 2, core.viewport.getWorldHeight() / 2);
-        System.out.println(core.camera.zoom);
         backgroundSprite.setScale(core.camera.zoom);
 
         orbitScreenSprite.setOriginCenter();
@@ -94,10 +87,10 @@ public class MainMenuScreen implements Screen {
     }
 
     private void draw (float delta) {
+        ScreenUtils.clear(Color.BLACK);
+
         core.viewport.apply();
         core.batch.setProjectionMatrix(core.viewport.getCamera().combined);
-
-        ScreenUtils.clear(Color.WHITE);
 
         core.batch.begin();
 

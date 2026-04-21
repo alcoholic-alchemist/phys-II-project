@@ -25,8 +25,6 @@ public class OrbitScreen implements Screen {
     /**
      * Simulation Time Parameters
      */
-    private float timeSeconds = 0f;
-    private static final float tick = (float)1/1000;
     private static final double defaultSimSpeed = (double)3600*24;
     private double simSpeed = defaultSimSpeed;
 
@@ -422,8 +420,6 @@ public class OrbitScreen implements Screen {
             }
         }
 
-        timeSeconds += delta;
-
         double semiMajorAxisMeters;
 
         switch (scenario) {
@@ -460,13 +456,11 @@ public class OrbitScreen implements Screen {
         double periodSeconds = Math.sqrt(((4 * Math.pow(Math.PI, 2) * Math.pow(semiMajorAxisMeters, 3)) / (gravitationalConstant * (objectB.getMassKilograms() + objectA.getMassKilograms()))));
         double angularVelocity = (2 * Math.PI) / periodSeconds;
 
-        while(timeSeconds > tick) {
-            timeSeconds -= tick;
+        aRadians -= angularVelocity * delta * simSpeed;
+        bRadians = aRadians - Math.PI;
 
-            aRadians -= angularVelocity * tick * simSpeed;
-            bRadians -= angularVelocity * tick * simSpeed;
-
-        }
+        aRadians %= (2 * Math.PI);
+        bRadians %= (2 * Math.PI);
 
         aX = (float)(barycenterX + (Math.cos(aRadians) * aToBarycenter));
         aY = (float)(barycenterY + (Math.sin(aRadians) * aToBarycenter));
