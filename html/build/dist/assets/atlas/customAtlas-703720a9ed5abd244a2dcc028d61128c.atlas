@@ -1,0 +1,7 @@
+customAtlas.png
+size:256,32
+repeat:none
+buttonDown
+bounds:68,2,64,22
+buttonUp
+bounds:2,2,64,22
