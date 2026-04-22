@@ -1,0 +1,7 @@
+button.png
+size:256,32
+repeat:none
+button
+bounds:2,2,64,22
+buttonDown
+bounds:68,2,64,22
