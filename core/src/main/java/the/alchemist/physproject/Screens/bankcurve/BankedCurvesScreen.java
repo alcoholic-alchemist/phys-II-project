@@ -10,14 +10,16 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Sprite;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.sun.org.apache.xpath.internal.res.XPATHErrorResources_de;
 import the.alchemist.physproject.Core;
+import the.alchemist.physproject.Screens.MainMenuScreen;import the.alchemist.physproject.utils.StringFormatUtil;
 
 import static java.lang.Math.*;
 
@@ -47,16 +49,20 @@ public class BankedCurvesScreen implements Screen {
 
     private Sound explosionSound;
 
-    private boolean shouldExplode = false;
-
     private FitViewport stageViewport;
     private Stage stage;
+
+    Label carPosLabel;
     Slider carPosSlider;
+
+    Label angleLabel;
     Slider angleSlider;
+
+    Label velocityLabel;
     Slider velocitySlider;
 
     //Actual banked curves important variables
-    private final float defaultTheta = (float)toRadians(0.1);
+    private final float defaultTheta = (float)toRadians(30);
     private final float defaultVelocity = 27.77778f;
     private float theta = defaultTheta;
     private float velocity = defaultVelocity;
@@ -64,6 +70,20 @@ public class BankedCurvesScreen implements Screen {
     private float radius = 0f;
     private static final float radiusMult = 200f;
     private float radiusPercentage = .5f;
+
+    //Explosion logic
+    private boolean shouldExplode = false;
+    private boolean exploded;
+    private float explodyRadius = radius;
+    private static final float defaultExplosionTimer = 1.5f;
+    private float explosionTimer = defaultExplosionTimer;
+    private boolean shouldRenderExplode = false;
+
+    // Statistics labels
+    private Label statsMaxMinVelocityLabel;
+    private Label statsCurrentRadiusLabel;
+    private Label statsCurrentAngleLabel;
+    private Label statsRampLabel;
 
     public BankedCurvesScreen(Core core) {
         this.core = core;
@@ -88,11 +108,16 @@ public class BankedCurvesScreen implements Screen {
 
 
         Table root = new Table(core.skin);
+        root.setFillParent(true);
         root.align(Align.bottomLeft);
 
         Slider.SliderStyle sliderStyle = new Slider.SliderStyle();
         sliderStyle.knob = core.defaultSkin.getDrawable("default-slider-knob");
         sliderStyle.background = core.defaultSkin.getDrawable("default-slider");
+
+        Label.LabelStyle labelStyle = new Label.LabelStyle();
+        labelStyle.font = core.font;
+        labelStyle.fontColor = Color.BLACK;
 
         carPosSlider = new Slider(0f, 1f, 0.005f, false, sliderStyle);
         carPosSlider.setValue(0.5f);
@@ -102,15 +127,21 @@ public class BankedCurvesScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 radiusPercentage = carPosSlider.getVisualValue();
         }});
+        carPosLabel = new Label("", labelStyle);
 
-        angleSlider = new Slider(0f, (float)PI/2, (float)PI/36, false, sliderStyle);
-        angleSlider.setValue((float)PI/4);
-        theta = (float)PI/4;
+        Table carPosTable = new Table(); carPosTable.center(); carPosTable.add(carPosLabel); carPosTable.row(); carPosTable.add(carPosSlider);
+
+        angleSlider = new Slider(0f, (float)PI/3, (float)PI/36*2, false, sliderStyle);
+        angleSlider.setValue((float)PI/6);
+        theta = (float)PI/6;
         angleSlider.addListener(new ChangeListener() {
         @Override
             public void changed(ChangeEvent event, Actor actor) {
                 theta = angleSlider.getVisualValue();
         }});
+        angleLabel = new Label("", labelStyle);
+
+        Table angleTable = new Table(); angleTable.center(); angleTable.add(angleLabel); angleTable.row(); angleTable.add(angleSlider);
 
         velocitySlider = new Slider(1f, 100f, 0.5f, false, sliderStyle);
         velocitySlider.setValue(defaultVelocity);
@@ -120,25 +151,86 @@ public class BankedCurvesScreen implements Screen {
             public void changed(ChangeEvent event, Actor actor) {
                 velocity = velocitySlider.getVisualValue();
         }});
+        velocityLabel = new Label("", labelStyle);
 
-        root.add(carPosSlider).pad(20f);
-        root.add(angleSlider).pad(20f);
-        root.add(velocitySlider).pad(20f);
+
+
+        TextButton.TextButtonStyle textButtonStyle = new TextButton.TextButtonStyle();
+        textButtonStyle.up = core.skin.getDrawable("buttonUp");
+        textButtonStyle.down = core.skin.getDrawable("buttonDown");
+        textButtonStyle.pressedOffsetX = 1f;
+        textButtonStyle.pressedOffsetY = -1f;
+        textButtonStyle.font = core.font;
+        textButtonStyle.fontColor = Color.BLACK;
+
+        TextButton rampButton = new TextButton("Set ramp to " + RampType.getNextRampType(currentRampType), textButtonStyle);
+        rampButton.pad(20);
+        rampButton.getLabel().setFontScale(1f);
+        rampButton.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                currentRampType = RampType.getNextRampType(currentRampType);
+                rampButton.setText("Set ramp to " + RampType.getNextRampType(currentRampType));
+        }
+        });
+
+        Table velocityTable = new Table(); velocityTable.center(); velocityTable.add(velocityLabel); velocityTable.row(); velocityTable.add(velocitySlider);
+
+        TextButton menuButton = new TextButton("Menu", textButtonStyle);
+        menuButton.pad(20f);
+        menuButton.getLabel().setFontScale(1f);
+        menuButton.addListener(new ChangeListener() {
+        @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                core.camera.zoom = 1f;
+                core.setScreen(new MainMenuScreen(core));
+                dispose();
+        }});
+
+        Table statisticsTable = new Table();
+        statisticsTable.setBackground(core.defaultSkin.getDrawable("default-rect"));
+        statisticsTable.setColor(124, 120 ,114, 0.7f);
+        statisticsTable.bottom().right();
+
+        statsCurrentAngleLabel = new Label("", labelStyle);
+        statsCurrentRadiusLabel = new Label("", labelStyle);
+        statsRampLabel = new Label("", labelStyle);
+        statsMaxMinVelocityLabel = new Label("", labelStyle);
+
+        statisticsTable.add(statsMaxMinVelocityLabel).left(); statisticsTable.row();
+        statisticsTable.add(statsRampLabel).left(); statisticsTable.row();
+        statisticsTable.add(statsCurrentAngleLabel).left(); statisticsTable.row();
+        statisticsTable.add(statsCurrentRadiusLabel).left(); statisticsTable.row();
+
+        statisticsTable.pack();
+
+        root.add(statisticsTable).top().right().expand();
+
+        root.row();
+
+        Table subTable = new Table();
+        subTable.left();
+
+        subTable.add(menuButton).left().padLeft(20);
+
+        subTable.row();
+
+        subTable.add(carPosTable).pad(20f);
+        subTable.add(angleTable).pad(20f);
+        subTable.add(velocityTable).pad(20f);
+        subTable.add(rampButton).pad(20f);
+
+        root.add(subTable).left();
 
         stage.addActor(root);
     }
 
     private void inputs(float delta) {
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
-            currentRampType = RampType.getNextRampType(currentRampType);
-            System.out.println(currentRampType);
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
-            shouldExplode = true;
-        }
     }
 
     private void logic(float delta) {
+
+
         stage.act(delta);
 
         core.camera.position.set(core.viewport.getWorldWidth() / 2, core.viewport.getWorldHeight() / 2, 0);
@@ -160,10 +252,6 @@ public class BankedCurvesScreen implements Screen {
                 coefFriction = ice.getCoefficientFriction();
         }
 
-        if (previousRampType != currentRampType) {
-            //theta = getSafeAngle()
-        }
-
         // DETERMINE MAX RADIUS (IN WORLD UNITS) WITH RAMP ANGLE
         float rampDrawX = core.viewport.getWorldWidth();
         float rampDrawY = 0f;
@@ -182,24 +270,40 @@ public class BankedCurvesScreen implements Screen {
         float rampLengthMeters = min(abs(tx) * worldToMeters, abs(ty) * worldToMeters);
         // END
 
+        radius = (float)min(cos(theta)*rampLengthMeters, max(radiusPercentage * radiusMult, 0.05 * core.viewport.getWorldWidth() * worldToMeters));
 
-
-        radius = (float)cos(theta)*rampLengthMeters * radiusPercentage;
-        radius = Math.min((float)cos(theta)*rampLengthMeters, radiusPercentage * radiusMult);
-
-        double velocityMax = sqrt(radius * aGrav * tan(theta + atan(coefFriction)));
-        double velocityMin = sqrt(radius * aGrav * tan(theta - atan(coefFriction)));
-
-        System.out.println(velocityMax + " " + velocityMinx);
-        if (velocity > velocityMax || velocity < velocityMin) {
-            shouldExplode = true;
-        }
+        float velocityMax = (float) sqrt(radius * aGrav * tan(theta + atan(coefFriction)));
+        float velocityMin = (float) sqrt(radius * aGrav * tan(theta - atan(coefFriction)));
 
         float rampLogicalX = rampDrawX * worldToMeters;
         float rampLogicalY = rampDrawY * worldToMeters;
 
-        float carLogicalX = rampLogicalX - radius;
-        float carLogicalY = rampLogicalY + (float)(tan(theta) * radius);
+        if (exploded) {
+            explodyRadius = radius;
+            exploded = false;
+        }
+
+        if (velocity > velocityMax) {
+            explodyRadius = min((float)cos(theta)*rampLengthMeters, explodyRadius + 0.5f);
+        }
+        else if (velocity < velocityMin) {
+            explodyRadius = max(0f, explodyRadius - 0.5f);
+        } else {
+            explodyRadius = radius;
+        }
+
+        float carLogicalX = rampLogicalX - explodyRadius;
+        float carLogicalY = rampLogicalY + (float)(tan(theta) * explodyRadius);
+
+        if (carLogicalX >= core.viewport.getWorldWidth() * worldToMeters * 0.95
+            || carLogicalX <= core.viewport.getWorldWidth() * worldToMeters * 0.05
+            || carLogicalY >= core.viewport.getWorldHeight() * worldToMeters * 0.95)
+        {
+                shouldExplode = true;
+                exploded = false;
+        } else {
+            shouldExplode = false;
+        }
 
         float carDrawX = carLogicalX * metersToWorld;
         float carDrawY = carLogicalY * metersToWorld;
@@ -219,9 +323,31 @@ public class BankedCurvesScreen implements Screen {
         explosion.setCenter(carDrawX, carDrawY);
         explosion.setScale(5);
 
+        if (shouldExplode && explosionTimer > 0f) {
+            if (explosionTimer == defaultExplosionTimer) explosionSound.play();
+            shouldRenderExplode = true;
+            explosionTimer -= delta;
+        } else if (shouldExplode) {
 
+            //explodyRadius = radius;
+            explosionTimer = defaultExplosionTimer;
+            shouldRenderExplode = false;
+            exploded = true;
+        } else {
+            explosionTimer = defaultExplosionTimer;
+            shouldRenderExplode = false;
+        }
 
         previousRampType = currentRampType;
+
+        angleLabel.setText("Angle = " + StringFormatUtil.formatDecimals(toDegrees(theta), 2) + " degrees");
+        velocityLabel.setText("Velocity = " + StringFormatUtil.formatDecimals(velocity, 2) + "m/s");
+        carPosLabel.setText("Radius = " + StringFormatUtil.formatDecimals(radius, 2) + "m");
+
+        statsMaxMinVelocityLabel.setText("Max V: " + StringFormatUtil.formatDecimals(velocityMax, 2) + "m/s; Min V: " + StringFormatUtil.formatDecimals(velocityMin, 2) + "m/s");
+        statsRampLabel.setText("Ramp Type: " + currentRampType + "; us: " + StringFormatUtil.formatDecimals(coefFriction, 3));
+        statsCurrentRadiusLabel.setText("Radius: " + StringFormatUtil.formatDecimals(radius, 2) + "m");
+        statsCurrentAngleLabel.setText("Incline: " + StringFormatUtil.formatDecimals(toDegrees(theta), 2) + " degrees");
     }
 
     private void draw(float delta) {
@@ -234,10 +360,8 @@ public class BankedCurvesScreen implements Screen {
 
         ramp.draw(core.batch);
         car.draw(core.batch);
-        if (shouldExplode) {
+        if (shouldRenderExplode) {
             explosion.draw(core.batch);
-            explosionSound.play();
-            shouldExplode =  false;
         }
 
         core.batch.end();
@@ -268,7 +392,7 @@ public class BankedCurvesScreen implements Screen {
     @Override
     public void resize(int width, int height) {
         core.viewport.update(width, height);
-        stageViewport.update(width, height, true);
+        stageViewport.update(width, height);
     }
 
 

@@ -96,7 +96,7 @@ public class OrbitScreen implements Screen {
     private boolean manualActorsRemoved = false;
     private final int manualConstant_MinExponent = 16, manualConstant_MaxExponent = 34;
     private final double manualConstant_defaultMassKilograms = Math.pow(10, (manualConstant_MaxExponent + manualConstant_MinExponent) / 2d);
-    private final int manualConstant_MinExponentSemiMajor = 3, manualConstant_MaxExponentSemiMajor = 13;
+    private final int manualConstant_MinExponentSemiMajor = 7, manualConstant_MaxExponentSemiMajor = 9;
     private final double manualConstant_defaultSemiMajorAxisMeters = Math.pow(10, (manualConstant_MaxExponentSemiMajor + manualConstant_MinExponentSemiMajor) / 2d);
     private double manual_semiMajorAxisMeters = manualConstant_defaultSemiMajorAxisMeters;
 

@@ -15,7 +15,9 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import the.alchemist.physproject.Core;
 import the.alchemist.physproject.Screens.bankcurve.BankedCurvesScreen;
-import the.alchemist.physproject.Screens.bankcurve.RampType;import the.alchemist.physproject.Screens.orbit.OrbitScreen;
+import the.alchemist.physproject.Screens.bankcurve.RampType;
+import the.alchemist.physproject.Screens.orbit.OrbitExplainer;
+import the.alchemist.physproject.Screens.orbit.OrbitScreen;
 
 public class MainMenuScreen implements Screen {
     private final Core core;
@@ -24,6 +26,7 @@ public class MainMenuScreen implements Screen {
 
     private Sprite backgroundSprite;
     private Sprite orbitScreenSprite;
+    private Sprite bankedCurvesScreenSprite;
 
     public MainMenuScreen(Core core) {
         this.core = core;
@@ -54,6 +57,7 @@ public class MainMenuScreen implements Screen {
 
         backgroundSprite = new Sprite(new Texture(Gdx.files.internal("menu/menuBackground.png")));
         orbitScreenSprite = new Sprite(new Texture(Gdx.files.internal("menu/orbitScreen1.png")));
+        bankedCurvesScreenSprite = new Sprite(new Texture(Gdx.files.internal("menu/curvesScreen.png")));
     }
 
     private void inputs(float delta) {
@@ -62,9 +66,9 @@ public class MainMenuScreen implements Screen {
             core.camera.unproject(touchPos);
             if (touchPos.x > core.viewport.getWorldWidth() / 2) {
                 core.camera.zoom = 1f;
-                core.setScreen(new OrbitScreen(core));
+                core.setScreen(new OrbitExplainer(core));
                 dispose();
-            } else if (touchPos.x < core.viewport.getWorldHeight() / 2) {
+            } else if (touchPos.x < core.viewport.getWorldWidth() / 2) {
                 core.camera.zoom = 1f;
                 core.setScreen(new BankedCurvesScreen(core));
                 dispose();
@@ -84,6 +88,10 @@ public class MainMenuScreen implements Screen {
         orbitScreenSprite.setOriginCenter();
         orbitScreenSprite.setCenter(3*core.viewport.getWorldWidth() / 4, core.viewport.getWorldHeight() / 2);
         orbitScreenSprite.setScale(core.camera.zoom*4);
+
+        bankedCurvesScreenSprite.setOriginCenter();
+        bankedCurvesScreenSprite.setCenter(core.viewport.getWorldWidth() / 4, core.viewport.getWorldHeight() / 2);
+        bankedCurvesScreenSprite.setScale(core.camera.zoom * 4);
     }
 
     private void draw (float delta) {
@@ -96,6 +104,7 @@ public class MainMenuScreen implements Screen {
 
         backgroundSprite.draw(core.batch);
         orbitScreenSprite.draw(core.batch);
+        bankedCurvesScreenSprite.draw(core.batch);
 
         core.batch.end();
 
@@ -106,6 +115,7 @@ public class MainMenuScreen implements Screen {
     public void dispose() {
         backgroundSprite.getTexture().dispose();
         orbitScreenSprite.getTexture().dispose();
+        bankedCurvesScreenSprite.getTexture().dispose();
     }
 
     @Override
